@@ -436,7 +436,7 @@ function mealCard(e){
     '<button class="mname" data-a="open" data-e="'+e.id+'">'+esc(m.r.name)+'</button><div class="mmac">'+macroLine(m)+'</div>'+(e.bg?'<span class="pb">Z jednego gotowania</span>':'')+prefBadges(m.r)+'</div>'+plate(m.r)+'</div>'+
     '<div class="acts"><button class="btn" data-a="swap" data-e="'+e.id+'">'+I.swap+'Zamień</button>'+
     '<button class="btn'+(e.st==='skip'?' sel':'')+'" data-a="skip" data-e="'+e.id+'">'+I.x+'Pomiń</button>'+
-    '<button class="btn'+(e.st==='eaten'?' sel':'')+'" data-a="eat" data-e="'+e.id+'">'+I.check+'Zjedzony</button>'+
+    '<button class="btn'+(e.st==='eaten'?' sel':'')+'" data-a="eat" data-e="'+e.id+'"'+(ui.date>TODAY&&e.st!=='eaten'?' style="opacity:.45" aria-disabled="true"':'')+'>'+I.check+'Zjedzony</button>'+
     '<button class="btn danger" data-a="rmask" data-e="'+e.id+'" aria-label="Usuń z planu" title="Usuń z planu">'+I.trash+'</button></div>'+
     (ui.rmConf===e.id?'<div class="resc" style="margin:10px 0 0"><b>Na pewno usunąć ten posiłek?</b><div class="prow2"><button class="btn danger" data-a="remove" data-e="'+e.id+'">'+I.trash+'Tak, usuń</button><button class="btn" data-a="rmno">Anuluj</button></div></div>':'')+'</article>';
 }
@@ -1050,7 +1050,7 @@ function validBirth(b){return /^\d{4}-\d{2}-\d{2}$/.test(b||'')&&b>='1900-01-01'
 function ageFrom(b,ref){ref=ref||TODAY;var a=+ref.slice(0,4)-+b.slice(0,4);if(ref.slice(5)<b.slice(5))a--;return a}
 function isBday(b){var md=b.slice(5),t=TODAY.slice(5);if(md==='02-29'&&!(+TODAY.slice(0,4)%4===0&&(+TODAY.slice(0,4)%100!==0||+TODAY.slice(0,4)%400===0)))md='02-28';return md===t}
 function svsync(){var p=ui.sheet.p;var bd=$('#sv-bd');if(bd){p.birth=validBirth(bd.value)?bd.value:'';var ae=$('#sv-age');if(p.birth){p.age=ageFrom(p.birth);if(ae){ae.value=p.age;ae.disabled=true}}else if(ae)ae.disabled=false}
-  [['age','sv-age'],['h','sv-h'],['w','sv-w']].forEach(function(f){if(f[0]==='age'&&p.birth)return;var el=$('#'+f[1]);if(el){var v=parseFloat(String(el.value).replace(',','.'));p[f[0]]=v>0?v:''}})}
+  [['age','sv-age'],['h','sv-h'],['w','sv-w'],['tw','sv-tw']].forEach(function(f){if(f[0]==='age'&&p.birth)return;var el=$('#'+f[1]);if(el){var v=parseFloat(String(el.value).replace(',','.'));p[f[0]]=v>0?v:''}})}
 var HAT='<g transform="rotate(-9 100 40)"><path d="M76 48 L124 48 L100 -4 Z" fill="#e8705f"/><path d="M86 28 L114 28 L110 20 L90 20 Z" fill="#fff" opacity=".55"/><path d="M80 40 L120 40 L117 34 L83 34 Z" fill="#ffd166"/><rect x="74" y="45" width="52" height="7" rx="3.5" fill="#ffd166"/><circle cx="100" cy="-6" r="7" fill="#fff"/></g>';
 function bdOverlay(){
   var b=S.prof&&S.prof.birth;if(!b||document.getElementById('bday'))return;
@@ -1069,6 +1069,7 @@ function bdCheck(){try{var b=S.prof&&S.prof.birth;if(validBirth(b)&&S.bdShown!==
 function qnum(id){var v=parseFloat(String(($('#'+id)||{}).value||'').replace(',','.'));return v>=0?v:0}
 function quickSave(){
   var kc=qnum('q-k');if(!(kc>0)){toast('Wpisz kalorie');return}
+  if(ui.date>TODAY){toast('Nie można dodać zjedzonego posiłku w przyszłym dniu');return}
   var nm=($('#q-n').value||'').trim()||'Posiłek poza planem',slot=+$('#q-slot').value,d=ui.date;
   var rid='q'+uid(),cat=SLOTCAT[slot]||'obiad';
   S.recipes.push({id:rid,name:nm,cat:cat,quick:true,kcal:Math.round(kc),b:Math.round(qnum('q-b')),t:Math.round(qnum('q-t')),w:Math.round(qnum('q-w')),hue:30,prep:0,total:0,ing:[],steps:[],src:'Poza planem'});
@@ -1263,20 +1264,36 @@ function sAuto(){
     '<div class="prow2"><button class="btn primary" data-a="autogo">'+(res?'Ułóż jeszcze raz (uzupełni braki)':'Ułóż plan')+'</button>'+(ui.autoUndo?'<button class="btn" data-a="autoundo">Cofnij ostatnie ułożenie</button>':'')+'</div>';
 }
 var ACTS=[[1.2,'Siedzący tryb życia','praca siedząca, mało ruchu'],[1.375,'Lekko aktywny','trochę chodzenia, praca na nogach kilka godzin'],[1.55,'Aktywny','dużo ruchu w ciągu dnia, praca fizyczna'],[1.725,'Bardzo aktywny','ciężka praca fizyczna cały dzień']];
-var GOALS=[['lose','Schudnąć'],['keep','Utrzymać wagę'],['gain','Przytyć']];
+var GOALS=[['lose','Utrata masy ciała','Chcę schudnąć'],['gain','Przyrost masy ciała','Chcę przytyć albo zbudować masę'],['keep','Utrzymanie masy ciała','Chcę zostać przy obecnej wadze']];
 var RATES={lose:[[0.25,'Wolno','−0,25 kg/tydz.'],[0.5,'Umiarkowanie','−0,5 kg/tydz.'],[0.75,'Szybko','−0,75 kg/tydz.']],gain:[[0.25,'Wolno','+0,25 kg/tydz.'],[0.5,'Umiarkowanie','+0,5 kg/tydz.']]};
 var TKINDS=[['Spacer / szybki marsz',3.8],['Siłownia / trening siłowy',5],['Bieganie',9],['Rower',7],['Pływanie',7],['Sport zespołowy',7],['HIIT / crossfit',8],['Inny trening',6]];
+var AD=[['Bardzo niski','Siedząca praca, lekkie prace domowe, spacer tylko do autobusu'],['Niski','Siedząca lub stojąca praca z przemieszczaniem się w ciągu dnia, cięższe prace domowe'],['Średni','Praca fizyczna, duża ilość ruchu w ciągu dnia'],['Wysoki','Wielogodzinna ciężka praca fizyczna, bardzo dużo ruchu w ciągu dnia']];
+var AT=[['Bardzo niski','Brak treningów'],['Niski','Treningi 1–3 dni w tygodniu'],['Średni','Treningi 4–5 dni w tygodniu'],['Wysoki','Codzienne treningi']];
+var PALD=[1.2,1.3,1.45,1.6],PALT=[0,0.1,0.2,0.3];
 function survCalc(p){
   var w=+p.w,h=+p.h,a=+p.age;if(!(w>0&&h>0&&a>0))return null;
-  var bmr=10*w+6.25*h-5*a+(p.sex==='m'?5:-161),tdee=bmr*(+p.act||1.375),adj=0;
-  if(p.goal==='lose')adj=-(p.rate||0.5)*7700/7;else if(p.goal==='gain')adj=(p.rate||0.25)*7700/7;
+  var bmr=10*w+6.25*h-5*a+(p.sex==='m'?5:-161),pal=(p.ad!=null&&p.at!=null)?(PALD[+p.ad]||1.3)+(PALT[+p.at]||0):(+p.act||1.375),tdee=bmr*pal,adj=0;
+  var rate=+p.rate||(p.goal==='gain'?0.25:0.5);
+  if(p.goal==='lose')adj=-rate*7700/7;else if(p.goal==='gain')adj=rate*7700/7;
   var target=tdee+adj,minK=p.sex==='m'?1500:1200,warn='';
   if(target<minK){target=minK;warn='Wyliczony cel był niższy niż bezpieczne minimum ('+minK+' kcal), więc ustawiłem minimum. Wybierz wolniejsze tempo albo skonsultuj plan z dietetykiem.'}
-  return {bmr:Math.round(bmr),tdee:Math.round(tdee),target:Math.round(target/10)*10,adj:Math.round(adj),warn:warn};
+  target=Math.round(target/10)*10;
+  var pg=Math.round(w*(p.goal==='lose'?1.8:p.goal==='gain'?1.6:1.4));if(pg*4>target*0.35)pg=Math.round(target*0.35/4);
+  var fg=Math.round(target*0.25/9),cg=Math.max(0,Math.round((target-pg*4-fg*9)/4));
+  var r={bmr:Math.round(bmr),tdee:Math.round(tdee),target:target,adj:Math.round(adj),warn:warn,pal:Math.round(pal*100)/100,
+    prot:pg,fat:fg,carb:cg,pp:Math.round(pg*400/target),fp:Math.round(fg*900/target)};r.cp=100-r.pp-r.fp;
+  var tw=+p.tw;if(p.goal!=='keep'&&tw>0&&((p.goal==='lose'&&tw<w)||(p.goal==='gain'&&tw>w))){r.weeks=Math.ceil(Math.abs(w-tw)/rate);r.date=addDays(TODAY,r.weeks*7)}
+  return r;
 }
+function fmtDate(d){var m=['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','paź','lis','gru'];return +d.slice(8)+' '+m[+d.slice(5,7)-1]+' '+d.slice(0,4)}
 function svRes(res){
-  return (res?'<div class="resc"><b>Twój dzienny cel: '+res.target+' kcal</b><p class="hint">Podstawowa przemiana materii: '+res.bmr+' kcal. Całkowite zapotrzebowanie: '+res.tdee+' kcal. '+(res.adj?(res.adj>0?'Nadwyżka':'Deficyt')+': '+Math.abs(res.adj)+' kcal dziennie.':'Bez deficytu i nadwyżki.')+'</p>'+(res.warn?'<p class="err">'+res.warn+'</p>':'')+'</div>':'<p class="hint">Wpisz wiek, wzrost i wagę, a pokażę wynik.</p>')+
-    '<div class="prow2"><button class="btn primary" data-a="surveyok"'+(res?'':' disabled')+'>Ustaw jako mój cel</button><button class="btn" data-a="surveyskip">Pomiń</button></div>';
+  if(!res)return '<p class="hint">Uzupełnij wcześniejsze kroki, a pokażę wynik.</p>';
+  var ring=function(v,l,pc){return '<div class="ringw"><b>'+v+' g</b><span>'+l+'</span><span>'+pc+'%</span></div>'};
+  return '<div class="hero" style="padding-bottom:6px"><span class="sub">TWÓJ WYNIK</span><h1 style="font-size:2.6rem">'+res.target+' kcal</h1><span class="sub">dziennego zapotrzebowania kalorycznego</span></div>'+
+    '<div class="rings" style="grid-template-columns:repeat(3,1fr);margin:6px 0 14px">'+ring(res.prot,'Białka',res.pp)+ring(res.fat,'Tłuszcze',res.fp)+ring(res.carb,'Węglowodany',res.cp)+'</div>'+
+    (res.date?'<div class="resc"><b>Cel osiągniesz około '+fmtDate(res.date)+'</b><p class="hint" style="margin-bottom:0">'+fmt(+ui.sheet.p.w)+' kg → '+fmt(+ui.sheet.p.tw)+' kg, czyli '+res.weeks+' tyg. przy tempie '+fmt(+ui.sheet.p.rate||0.5)+' kg tygodniowo.</p></div>':'')+
+    '<p class="hint">Podstawowa przemiana materii: '+res.bmr+' kcal. Całkowite zapotrzebowanie: '+res.tdee+' kcal. '+(res.adj?(res.adj>0?'Nadwyżka':'Deficyt')+': '+Math.abs(res.adj)+' kcal dziennie.':'Bez deficytu i nadwyżki.')+' To szacunek, który może się różnić w zależności od indywidualnych cech.</p>'+(res.warn?'<p class="err">'+res.warn+'</p>':'')+
+    '<div class="prow2"><button class="btn primary" data-a="surveyok"'+(res?'':' disabled')+'>Ustaw jako mój cel</button></div>';
 }
 function sName(){
   return '<div class="sh-top"><span></span><h2>Witaj w Jedzonku</h2><span></span></div>'+
@@ -1298,19 +1315,30 @@ function regMember(force){
 }
 function mealsChips(cur,act){return '<div class="chips" role="group" aria-label="Liczba posiłków dziennie">'+[3,4,5].map(function(n){return '<button class="chip'+(cur===n?' sel':'')+'" data-a="'+act+'" data-k="meals" data-v="'+n+'">'+n+(n===5?' posiłków':' posiłki')+'</button>'}).join('')+'</div>'}
 function mealsBlock(){var n=MEALN();return '<div class="pref"><h3>Ile posiłków dziennie</h3><p class="hint">Dostosuję do tego plan, dziennik, podział kalorii i automatyczne układanie planu. Podział kalorii wróci do domyślnego. Posiłki, które już masz w planie, zostają.</p>'+mealsChips(n,'setmeals')+'</div>'}
+function svSteps(p){return p.goal==='keep'?[0,1,2,3,4,6,7,8]:[0,1,2,3,4,5,6,7,8]}
 function sSurvey(){
-  var s=ui.sheet,p=s.p,res=survCalc(p),rates=RATES[p.goal]||[];
-  var chips=function(list,cur,act,key){return '<div class="chips" role="group">'+list.map(function(x){return '<button class="chip'+(cur===x[0]?' sel':'')+'" data-a="'+act+'" data-k="'+key+'" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>'};
+  var s=ui.sheet,p=s.p;if(p.ad==null)p.ad=1;if(p.at==null)p.at=1;if(!p.goal)p.goal='lose';if(!p.sex)p.sex='m';
+  var steps=svSteps(p),st=steps.indexOf(s.step||0);if(st<0){st=0;s.step=0}var cur=steps[st],res=cur===8?survCalc(p):null;
+  var card=function(sel,k,v,t,h){return '<button class="cuc'+(sel?' sel':'')+'" style="'+(sel?'border-color:var(--accent);background:var(--accent-soft)':'')+'" data-a="svset" data-k="'+k+'" data-v="'+v+'"><b>'+t+'</b>'+(h?'<span class="hint">'+h+'</span>':'')+'</button>'};
+  var body='',title='',sub='';
+  if(cur===0){title='Jaki jest Twój cel?';body=GOALS.map(function(g){return card(p.goal===g[0],'goal',g[0],g[1],g[2])}).join('')}
+  else if(cur===1){title='Jaka jest Twoja płeć?';sub='Podaj kilka informacji o sobie i dowiedz się, ile kalorii potrzebujesz każdego dnia, by osiągnąć swój cel.';body=card(p.sex==='m','sex','m','Mężczyzna')+card(p.sex==='f','sex','f','Kobieta')}
+  else if(cur===2){title='Twoja data urodzenia';sub='Wiek wpływa na Twój metabolizm. W urodziny Wyderka złoży Ci życzenia.';body='<div class="field"><label for="sv-bd">Data urodzenia</label><input id="sv-bd" type="date" min="1900-01-01" max="'+TODAY+'" value="'+(validBirth(p.birth)?p.birth:'')+'">'+(validBirth(p.birth)?'<span class="hint">Wiek: '+ageFrom(p.birth)+'</span>':'')+'</div>'}
+  else if(cur===3){title='Jaki masz wzrost?';sub='Wzrost to jeden z kluczowych parametrów kalkulacji.';body='<div class="field"><label for="sv-h">Wzrost (cm)</label><input id="sv-h" type="text" inputmode="numeric" autocomplete="off" value="'+(p.h||'')+'"></div>'}
+  else if(cur===4){title='Jaka jest Twoja aktualna masa ciała?';sub='Podaj wagę z rana, po przebudzeniu.';body='<div class="field"><label for="sv-w">Waga (kg)</label><input id="sv-w" type="text" inputmode="decimal" autocomplete="off" value="'+(p.w||'')+'"></div>'}
+  else if(cur===5){title='Jaka jest Twoja docelowa masa ciała?';sub='Podaj docelową wagę.';var tw=+p.tw,w=+p.w;body='<div class="field"><label for="sv-tw">Waga docelowa (kg)</label><input id="sv-tw" type="text" inputmode="decimal" autocomplete="off" value="'+(p.tw||'')+'"></div>'+(tw>0&&w>0&&tw!==w?'<p class="hint">'+(tw<w?'Chcę schudnąć '+fmt(Math.round((w-tw)*10)/10)+' kg.':'Chcę przytyć '+fmt(Math.round((tw-w)*10)/10)+' kg.')+'</p>':'')}
+  else if(cur===6){title='Ustawienia zaawansowane';sub='Opcjonalne, pomogą lepiej dopasować wynik.';
+    body='<b>Poziom ruchu w ciągu dnia bez treningów (w pracy, szkole, domu)</b>'+AD.map(function(x,i){return card(+p.ad===i,'ad',i,x[0],x[1])}).join('')+
+      '<b style="display:block;margin-top:12px">Poziom aktywności treningowej</b>'+AT.map(function(x,i){return card(+p.at===i,'at',i,x[0],x[1])}).join('')+
+      (p.goal!=='keep'?'<b style="display:block;margin-top:12px">Tempo zmiany masy ciała (kg/tydzień)</b><p class="hint">Im wyższe tempo wybierzesz, tym mniejsza kaloryczność i wielkość posiłków w jadłospisie.</p><div class="stepper"><button data-a="svrate" data-n="-1" aria-label="Wolniej">−</button><input type="text" readonly value="'+fmt(+p.rate||(p.goal==='gain'?0.25:0.5))+' kg" aria-label="Tempo"><button data-a="svrate" data-n="1" aria-label="Szybciej">+</button></div>':'')}
+  else if(cur===7){title='Ile posiłków dziennie chcesz jeść?';sub='Dostosuję do tego plan i dziennik.';body=mealsChips(+p.meals||MEALN(),'svset')}
+  else{title='';body='<div id="sv-res">'+svRes(res)+'</div>'}
   return '<div class="sh-top"><button class="icon soft" data-a="surveyskip" aria-label="Zamknij">'+I.x+'</button><h2>Twój cel kalorii</h2><span></span></div>'+
-    '<p class="hint">Kilka pytań, a wyliczę dzienne zapotrzebowanie wzorem Mifflina-St Jeora. To szacunek, nie porada medyczna. Przy chorobach, ciąży lub zaburzeniach odżywiania skonsultuj plan z lekarzem lub dietetykiem.</p>'+
-    '<b>Płeć</b>'+chips([['m','Mężczyzna'],['f','Kobieta']],p.sex,'svset','sex')+
-    '<div class="field"><label for="sv-bd">Data urodzenia</label><input id="sv-bd" type="date" min="1900-01-01" max="'+TODAY+'" value="'+(validBirth(p.birth)?p.birth:'')+'"><span class="hint">Wiek policzę i będę aktualizować sam. W urodziny Wyderka złoży Ci życzenia.</span></div>'+
-    '<div class="f4" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="field"><label for="sv-age">Wiek</label><input id="sv-age" type="text" inputmode="numeric" autocomplete="off"'+(validBirth(p.birth)?' disabled':'')+' value="'+(validBirth(p.birth)?ageFrom(p.birth):(p.age||''))+'"></div><div class="field"><label for="sv-h">Wzrost (cm)</label><input id="sv-h" type="text" inputmode="numeric" autocomplete="off" value="'+(p.h||'')+'"></div><div class="field"><label for="sv-w">Waga (kg)</label><input id="sv-w" type="text" inputmode="decimal" autocomplete="off" value="'+(p.w||'')+'"></div></div>'+
-    '<b>Aktywność poza treningami</b><div class="chips" role="group">'+ACTS.map(function(x){return '<button class="chip'+(+p.act===x[0]?' sel':'')+'" data-a="svset" data-k="act" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><p class="hint">'+(ACTS.filter(function(x){return +p.act===x[0]})[0]||ACTS[1])[2]+'. Treningi dodasz osobno w dniu, w którym je zrobisz.</p>'+
-    '<b>Cel</b>'+chips(GOALS,p.goal,'svset','goal')+
-    (rates.length?'<b>Tempo</b><div class="chips" role="group">'+rates.map(function(x){return '<button class="chip'+((+p.rate||0.5)===x[0]?' sel':'')+'" data-a="svset" data-k="rate" data-v="'+x[0]+'">'+x[1]+' <span style="opacity:.7">'+x[2]+'</span></button>'}).join('')+'</div>':'')+
-    '<b>Ile posiłków dziennie chcesz jeść?</b>'+mealsChips(+p.meals||MEALN(),'svset')+
-    '<div id="sv-res">'+svRes(res)+'</div>';
+    (title?'<h2 class="dayh" style="margin-top:6px">'+title+'</h2>'+(sub?'<p class="hint">'+sub+'</p>':''):'')+
+    '<div class="wbar" style="margin:10px 0 4px"><i style="width:'+Math.round((st+1)/steps.length*100)+'%"></i></div><p class="hint" style="margin:0 0 10px;text-align:right">Krok '+(st+1)+'/'+steps.length+'</p>'+
+    body+
+    '<div class="stack">'+(cur<8?'<button class="btn primary wide" data-a="svnext">Dalej</button>':'')+(st>0?'<button class="btn wide" data-a="svback">Wstecz</button>':'')+'</div>'+
+    '<p class="hint" style="margin-top:14px">Wzór Mifflina-St Jeora. To szacunek, nie porada medyczna. Przy chorobach, ciąży lub zaburzeniach odżywiania skonsultuj plan z lekarzem lub dietetykiem.</p>';
 }
 function dayKcal(d){var t=S.train&&S.train[d];return S.kcal+(t?Math.round(t.kcal*(S.eatBack==null?0.5:S.eatBack)):0)}
 function userW(){var l=lastWeight();return l?l.v:(S.prof&&S.prof.w)||75}
@@ -1421,6 +1449,7 @@ function sProfile(){
   return '<div class="sh-top"><button class="icon soft" data-a="close" aria-label="Zamknij">'+I.x+'</button><h2>Mój profil</h2><span></span></div>'+
     '<div class="field"><label for="s-name">Twoje imię</label><input id="s-name" type="text" maxlength="40" value="'+esc(S.name||'')+'"></div>'+
     '<div class="field"><label for="pf-bd">Data urodzenia</label><input id="pf-bd" type="date" min="1900-01-01" max="'+TODAY+'" value="'+(S.prof&&validBirth(S.prof.birth)?S.prof.birth:'')+'"><span class="hint">Wiek liczę automatycznie. W urodziny Wyderka złoży Ci życzenia.</span></div>'+
+    '<div class="field"><label for="pf-age">Wiek</label><input id="pf-age" type="text" disabled value="'+(S.prof&&validBirth(S.prof.birth)?ageFrom(S.prof.birth):(S.prof&&S.prof.age||''))+'"></div>'+
     '<button class="btn wide" data-a="survey">Oblicz mój cel kalorii (ankieta)</button>'+
     '<div class="field"><label for="s-kcal">Dzienny cel kalorii</label><input id="s-kcal" type="text" inputmode="numeric" value="'+S.kcal+'"><span class="hint">Wpisz nowy cel i kliknij Zastosuj. Gramatury i kalorie niezjedzonych posiłków od dziś przeliczą się automatycznie.</span><button class="btn primary" data-a="kcalapply" style="margin-top:8px">Zastosuj</button></div>'+
     (s.rescale?'<div class="resc"><b>Zmieniłeś cel z '+s.rescale.from+' na '+s.rescale.to+' kcal.</b><p class="hint">Przeliczyć zaplanowane posiłki od dziś o '+(s.rescale.to>=s.rescale.from?'+':'')+Math.round((s.rescale.to/s.rescale.from-1)*100)+'%? Zmieni się gramatura, kalorie i lista zakupów. Zjedzone i pominięte zostają bez zmian.</p><div class="prow2"><button class="btn primary" data-a="rescale">Przelicz plan</button><button class="btn" data-a="rescaleno">Nie teraz</button></div></div>':'')+
@@ -1578,7 +1607,7 @@ document.addEventListener('click',function(ev){
       ui.sheet=null;render();toast('Gotowe');break;
     case 'addplan':addEntry(ds.r,+$('#slotsel').value);ui.sheet=null;render();toast('Dodano do planu');break;
     case 'skip':case 'eat':
-      var q=findE(ds.e);if(q){var st=a==='skip'?'skip':'eaten';q.e.st=q.e.st===st?undefined:st;save();
+      var q=findE(ds.e);if(q&&a==='eat'&&q.d>TODAY&&q.e.st!=='eaten'){toast('Nie można oznaczyć jako zjedzone posiłku z przyszłego dnia');break}if(q){var st=a==='skip'?'skip':'eaten';q.e.st=q.e.st===st?undefined:st;save();
         var nx=-1;
         if(q.e.st&&ui.tab==='diary'&&q.d===ui.date){var es2=sorted(q.d),cu=es2.indexOf(q.e),ok=function(e){return e.st!=='eaten'&&e.st!=='skip'},j2;
           for(j2=cu+1;j2<es2.length&&nx<0;j2++)if(ok(es2[j2]))nx=j2;
@@ -1693,8 +1722,17 @@ document.addEventListener('click',function(ev){
     case 'qpreset':ui.qpre=+ds.i;qapply();break;
     case 'qmul':ui.qmul=+ds.m;{var kq={n:$('#q-n').value,k:$('#q-k').value,b:$('#q-b').value,t:$('#q-t').value,w:$('#q-w').value,s:$('#q-slot').value,r:$('#q-rep')?$('#q-rep').value:''};renderSheet();$('#q-n').value=kq.n;$('#q-k').value=kq.k;$('#q-b').value=kq.b;$('#q-t').value=kq.t;$('#q-w').value=kq.w;$('#q-slot').value=kq.s;if($('#q-rep'))$('#q-rep').value=kq.r}if(ui.qpre!=null)qapply();break;
     case 'qsave':quickSave();break;
-    case 'survey':{var pr0=S.prof||{sex:'m',age:'',h:'',w:userW()||'',act:1.375,goal:'lose',rate:0.5};ui.sheet={t:'survey',p:Object.assign({},pr0,{meals:MEALN()})};renderSheet();$('#sheet').scrollTop=0;break}
-    case 'svset':{var sp=ui.sheet.p;svsync();sp[ds.k]=ds.k==='sex'||ds.k==='goal'?ds.v:+ds.v;if(ds.k==='goal'&&!RATES[sp.goal])sp.rate=0;else if(ds.k==='goal'&&!sp.rate)sp.rate=0.5;renderSheet();break}
+    case 'survey':{var pr0=S.prof||{sex:'m',age:'',h:'',w:userW()||'',goal:'lose',rate:0.5,ad:1,at:1};ui.sheet={t:'survey',step:0,p:Object.assign({},pr0,{meals:MEALN()})};renderSheet();$('#sheet').scrollTop=0;break}
+    case 'svnext':{svsync();var pp=ui.sheet.p,stp=svSteps(pp),cs=ui.sheet.step||0,er='';
+      if(cs===2&&!(validBirth(pp.birth)&&ageFrom(pp.birth)>=10))er='Wpisz poprawną datę urodzenia';
+      else if(cs===3&&!(+pp.h>=100&&+pp.h<=250))er='Wpisz wzrost w centymetrach (100–250)';
+      else if(cs===4&&!(+pp.w>=30&&+pp.w<=300))er='Wpisz wagę w kilogramach (30–300)';
+      else if(cs===5&&!((pp.goal==='lose'&&+pp.tw>=30&&+pp.tw<+pp.w)||(pp.goal==='gain'&&+pp.tw>+pp.w&&+pp.tw<=300)))er=pp.goal==='lose'?'Waga docelowa musi być mniejsza niż obecna':'Waga docelowa musi być większa niż obecna';
+      if(er){toast(er);break}
+      ui.sheet.step=stp[Math.min(stp.length-1,stp.indexOf(cs)+1)];renderSheet();$('#sheet').scrollTop=0;break}
+    case 'svback':{svsync();var pb=ui.sheet.p,sb=svSteps(pb),ib=sb.indexOf(ui.sheet.step||0);ui.sheet.step=sb[Math.max(0,ib-1)];renderSheet();$('#sheet').scrollTop=0;break}
+    case 'svrate':{svsync();var pr=ui.sheet.p,mx=pr.goal==='gain'?0.5:1,cr=+pr.rate||(pr.goal==='gain'?0.25:0.5);pr.rate=Math.max(0.25,Math.min(mx,Math.round((cr+0.25*(+ds.n))*100)/100));renderSheet();break}
+    case 'svset':{var sp=ui.sheet.p;svsync();sp[ds.k]=ds.k==='sex'||ds.k==='goal'?ds.v:+ds.v;if(ds.k==='goal'){if(sp.goal==='keep')sp.rate=0;else if(!sp.rate)sp.rate=sp.goal==='gain'?0.25:0.5;else if(sp.goal==='gain'&&sp.rate>0.5)sp.rate=0.5}renderSheet();break}
     case 'surveyok':{svsync();var rs0=survCalc(ui.sheet.p);if(!rs0)break;S.prof=Object.assign({},ui.sheet.p);S.surveyDone=true;var old0=S.kcal;S.kcal=rs0.target;setMeals(S.prof.meals);save();ui.sheet=old0!==S.kcal?{t:'settings',rescale:{from:old0,to:S.kcal}}:null;render();toast('Ustawiono cel: '+S.kcal+' kcal');break}
     case 'eatback':S.eatBack=+ds.v;save();renderSheet();render();break;
     case 'surveyskip':S.surveyDone=true;save();ui.sheet=null;render();break;
@@ -1703,15 +1741,14 @@ document.addEventListener('click',function(ev){
     case 'trainfill':{var tt=(S.train||{})[ui.date];if(tt){var bo=Math.round(tt.kcal*(S.eatBack==null?0.5:S.eatBack)),br2=balance(ui.date,null,-bo,'all');toast(br2?'Dodano kcal do kolejnych posiłków':'Brak posiłków, do których można dodać')}render();break}
     case 'mnav':carGo(((ui.dslide||{})[ui.date]||0)+ +ds.n);break;
     case 'mgo':carGo(+ds.i);break;
-    case 'copyprev':{var pd=addDays(ui.date,-1),src=sorted(pd),cp=0,rp=0,keep=0;
-      var cur=S.plan[ui.date]||[];
-      src.forEach(function(e){
-        var ex=cur.filter(function(x){return x.slot===e.slot&&R(x.rid)});
-        if(ex.some(function(x){return x.st==='eaten'||x.st==='skip'})){keep++;return}
-        if(ex.length){if(ex.some(function(x){return x.rid===e.rid&&(+x.k||1)===(+e.k||1)&&JSON.stringify(x.sub||null)===JSON.stringify(e.sub||null)}))return;cur=cur.filter(function(x){return ex.indexOf(x)<0});rp++}
-        var n={id:uid(),rid:e.rid,slot:e.slot,k:e.k||1};['sub','ov','fp','who'].forEach(function(f){if(e[f]!=null)n[f]=JSON.parse(JSON.stringify(e[f]))});cur.push(n);cp++});
-      S.plan[ui.date]=cur;
-      if(cp)save();render();toast(!src.length?'Poprzedni dzień jest pusty':cp?'Skopiowano z poprzedniego dnia: '+cp+(rp?' (w tym zamieniono: '+rp+')':''):keep?'Zjedzone i pominięte posiłki zostają bez zmian':'Ten dzień ma już taki sam plan');break}
+    case 'copyprev':{var pd=addDays(ui.date,-1),all=sorted(pd),src=all.filter(function(e){return e.st!=='skip'}),cur=(S.plan[ui.date]||[]).filter(function(x){return R(x.rid)});
+      if(!all.length){toast('Poprzedni dzień jest pusty');break}
+      var fixed=cur.filter(function(x){return x.st==='eaten'||x.st==='skip'}),busy={};fixed.forEach(function(x){if(x.st==='eaten')busy[x.slot]=1});
+      var fresh=[],kept=0;
+      src.forEach(function(e){if(busy[e.slot]){kept++;return}var n={id:uid(),rid:e.rid,slot:e.slot,k:e.k||1};['sub','ov','fp','who'].forEach(function(f){if(e[f]!=null)n[f]=JSON.parse(JSON.stringify(e[f]))});fresh.push(n)});
+      var gone=cur.length-fixed.length,skp=all.length-src.length;
+      S.plan[ui.date]=fixed.concat(fresh);save();render();
+      toast('Skopiowano z poprzedniego dnia: '+fresh.length+(skp?'. Pominięte tam posiłki nie trafiły do planu ('+skp+')':'')+(kept?'. Zjedzone tu zostają bez zmian ('+kept+')':''));break}
     case 'fridge':ui.sheet={t:'fridge'};renderSheet();$('#sheet').scrollTop=0;break;
     case 'fcat':ui.fcat=ds.f;renderSheet();break;
     case 'fridgeclear':S.fridge=[];save();render();break;
@@ -1822,7 +1859,7 @@ function saveRecipe(){
 }
 document.addEventListener('input',function(ev){
   var id=ev.target.id;
-  if(id==='sv-age'||id==='sv-bd'||id==='sv-h'||id==='sv-w'){svsync();var sr2=$('#sv-res');if(sr2)sr2.innerHTML=svRes(survCalc(ui.sheet.p))}
+  if(id==='sv-age'||id==='sv-bd'||id==='sv-h'||id==='sv-w'||id==='sv-tw'){svsync();var sr2=$('#sv-res');if(sr2)sr2.innerHTML=svRes(survCalc(ui.sheet.p))}
   else if(id==='q'){ui.q=ev.target.value;$('#rlist').innerHTML=recList(ui.q,'open-r')}
   else if(id==='cq'){ui.cq=ev.target.value;$('#clist').innerHTML=recList(ui.cq,'cpick')}
   else if(id==='pq'){ui.pq=ev.target.value;$('#plist').innerHTML=recList(ui.pq,'pick')}
@@ -1834,8 +1871,8 @@ document.addEventListener('change',function(ev){
   else if(id==='a-from'||id==='a-to'){var av=ev.target.value;if(/^\d{4}-\d\d-\d\d$/.test(av)){if(id==='a-from'){ui.auto.from=av;if(ui.auto.to<av)ui.auto.to=av}else{ui.auto.to=av;if(ui.auto.from>av)ui.auto.from=av}if(ui.auto.to>addDays(ui.auto.from,59))ui.auto.to=addDays(ui.auto.from,59);ui.sheet.res=null;renderSheet()}}
   else if(id==='r-note'){var nr=ui.sheet.eid?R((findE(ui.sheet.eid)||{e:{}}).e.rid):R(ui.sheet.rid);if(nr){nr.note=ev.target.value;save()}}
   else if(/^sp-[1-5]$/.test(id)){var v2=Math.max(0,Math.min(100,parseFloat(ev.target.value)||0));S.split=S.split||defSplit();S.split[id.slice(3)]=Math.round(v2);save();renderSheet()}
-  else if(id==='sv-age'||id==='sv-bd'||id==='sv-h'||id==='sv-w'){svsync();var sr=$('#sv-res');if(sr)sr.innerHTML=svRes(survCalc(ui.sheet.p))}
-  else if(id==='pf-bd'){var bv=ev.target.value;S.prof=S.prof||{};if(validBirth(bv)){S.prof.birth=bv;S.prof.age=ageFrom(bv)}else{S.prof.birth=''}S.bdShown=null;save();bdCheck()}
+  else if(id==='sv-age'||id==='sv-bd'||id==='sv-h'||id==='sv-w'||id==='sv-tw'){svsync();var sr=$('#sv-res');if(sr)sr.innerHTML=svRes(survCalc(ui.sheet.p))}
+  else if(id==='pf-bd'){var bv=ev.target.value;S.prof=S.prof||{};if(validBirth(bv)){S.prof.birth=bv;S.prof.age=ageFrom(bv)}else{S.prof.birth=''}S.bdShown=null;var pa=$('#pf-age');if(pa)pa.value=validBirth(bv)?ageFrom(bv):(S.prof.age||'');save();bdCheck()}
   else if(id==='s-kcal'){}
   else if(id==='s-name'){var nn=ev.target.value.trim().slice(0,40);if(nn){S.name=nn;save();regMember(true)}}
   else if(id==='s-water'){var w=parseFloat(String(ev.target.value).replace(',','.'));if(w>0){S.water=w;save();renderMain()}}
@@ -2003,6 +2040,7 @@ loadRespo();
 fetch('thumbs.json').then(function(r){return r.json()}).then(function(j){TH=j;if(!ui.sheet)renderMain()}).catch(function(){});
 syncInit();
 (function(){try{if(window.claude&&claude.use)claude.use('sample').then(function(f){if(f){SMP=f;if(!ui.sheet)renderMain()}}).catch(function(){})}catch(e){}})();
+(function(){var ch=0;for(var d in S.plan){if(d>TODAY)(S.plan[d]||[]).forEach(function(e){if(e.st==='eaten'){delete e.st;ch++}})}if(ch){save();try{render()}catch(e){}}})();
 setTimeout(autoOnOpen,3500);
 (function(){if(!S.name){setTimeout(function(){if(!S.name&&!ui.sheet){ui.sheet={t:'name'};renderSheet()}},700)}if(!S.surveyDone&&!S.prof&&!ui.sheet&&S.name){setTimeout(function(){if(!S.surveyDone&&!S.prof&&!ui.sheet){ui.sheet={t:'survey',p:{sex:'m',age:'',h:'',w:'',act:1.375,goal:'lose',rate:0.5}};renderSheet()}},900)}})();
 if(!storageOK)toast('Dane nie będą zapisywane w tej przeglądarce');
