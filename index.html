@@ -250,6 +250,27 @@ img.plate{background:var(--accent-soft)}
 @media (prefers-reduced-motion:no-preference){.meal,.btn,.chip{transition:background-color .15s,border-color .15s}}
 .rrow,.rrow *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}.pv-ov{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.pv-card{background:var(--bg);color:var(--fg);width:100%;max-width:560px;max-height:88%;display:flex;flex-direction:column;border-radius:20px 20px 0 0;padding:14px max(16px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(16px,env(safe-area-inset-left,0px))}.pv-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.pv-top h2{margin:0;font-size:1.15rem;min-width:0;overflow-wrap:anywhere}.pv-body{overflow-y:auto;flex:1;min-height:0;padding-bottom:8px}.pv-ing{list-style:none;margin:0;padding:0;display:grid;gap:4px}.pv-ing li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}.pv-ing b{flex:none;font-weight:600;text-align:right}.pv-bot{display:flex;gap:10px;padding:10px 0 12px}.pv-bot .btn{flex:1}
 .rwrap{display:flex;align-items:stretch;gap:6px;margin-bottom:8px}.rwrap .rrow{flex:1;min-width:0;margin-bottom:0}.lupa{flex:none;width:48px;border-radius:16px;border:1px solid var(--line);background:var(--surface);color:var(--accent);display:grid;place-items:center}
+#cheer{position:fixed;inset:0;z-index:9998;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 60%,#1b2a52,#0a0f24);color:#fff;overflow:hidden}
+#cheer canvas{position:absolute;inset:0;width:100%;height:100%}
+#cheer .chi{position:relative;z-index:1;text-align:center;display:grid;gap:10px;justify-items:center;max-width:340px}
+#cheer .chi svg{width:min(66vw,260px);height:auto;overflow:visible;margin-bottom:6px}
+#cheer .dall{animation:dbounce .7s ease-in-out infinite;transform-origin:120px 262px}
+#cheer .dhead{animation:dhead .7s ease-in-out infinite;transform-origin:120px 150px}
+#cheer .darmL{animation:darmL .35s ease-in-out infinite alternate;transform-origin:88px 168px}
+#cheer .darmR{animation:darmR .35s ease-in-out infinite alternate;transform-origin:152px 168px}
+#cheer .dtail{animation:dtail .35s ease-in-out infinite alternate;transform-origin:160px 232px}
+#cheer .dleg1{animation:dleg .7s ease-in-out infinite;transform-origin:96px 236px}
+#cheer .dleg2{animation:dleg .7s ease-in-out infinite reverse;transform-origin:144px 236px}
+#cheer .dnote{opacity:0;animation:dnote 2.2s ease-out infinite}
+#cheer .dnote:nth-of-type(2){animation-delay:.7s}#cheer .dnote:nth-of-type(3){animation-delay:1.4s}
+@keyframes dbounce{0%,100%{transform:translateY(0) rotate(-5deg) scale(1.03,.96)}25%{transform:translateY(-22px) rotate(0) scale(.97,1.04)}50%{transform:translateY(0) rotate(5deg) scale(1.03,.96)}75%{transform:translateY(-22px) rotate(0) scale(.97,1.04)}}
+@keyframes dhead{0%,100%{transform:rotate(7deg)}50%{transform:rotate(-7deg)}}
+@keyframes darmL{from{transform:rotate(-22deg)}to{transform:rotate(30deg)}}
+@keyframes darmR{from{transform:rotate(22deg)}to{transform:rotate(-30deg)}}
+@keyframes dtail{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+@keyframes dleg{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes dnote{0%{opacity:0;transform:translateY(24px) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateY(-34px) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){#cheer .dall,#cheer .dhead,#cheer .darmL,#cheer .darmR,#cheer .dtail,#cheer .dleg1,#cheer .dleg2,#cheer .dnote{animation:none}#cheer .dnote{opacity:1}}
 </style>
 
 <div id="app"></div>
@@ -1052,6 +1073,44 @@ function isBday(b){var md=b.slice(5),t=TODAY.slice(5);if(md==='02-29'&&!(+TODAY.
 function svsync(){var p=ui.sheet.p;var bd=$('#sv-bd');if(bd){p.birth=validBirth(bd.value)?bd.value:'';var ae=$('#sv-age');if(p.birth){p.age=ageFrom(p.birth);if(ae){ae.value=p.age;ae.disabled=true}}else if(ae)ae.disabled=false}
   [['age','sv-age'],['h','sv-h'],['w','sv-w'],['tw','sv-tw']].forEach(function(f){if(f[0]==='age'&&p.birth)return;var el=$('#'+f[1]);if(el){var v=parseFloat(String(el.value).replace(',','.'));p[f[0]]=v>0?v:''}})}
 var HAT='<g transform="rotate(-9 100 40)"><path d="M76 48 L124 48 L100 -4 Z" fill="#e8705f"/><path d="M86 28 L114 28 L110 20 L90 20 Z" fill="#fff" opacity=".55"/><path d="M80 40 L120 40 L117 34 L83 34 Z" fill="#ffd166"/><rect x="74" y="45" width="52" height="7" rx="3.5" fill="#ffd166"/><circle cx="100" cy="-6" r="7" fill="#fff"/></g>';
+var DANCER='<svg viewBox="0 0 240 280" aria-hidden="true"><g class="dall">'+
+'<g class="dtail"><path d="M156 226 Q205 232 220 200 Q226 238 168 250 Z" fill="var(--ot-body)"/></g>'+
+'<g class="dleg1"><ellipse cx="96" cy="250" rx="19" ry="12" fill="var(--ot-body)"/></g><g class="dleg2"><ellipse cx="144" cy="250" rx="19" ry="12" fill="var(--ot-body)"/></g>'+
+'<ellipse cx="120" cy="198" rx="54" ry="56" fill="var(--ot-body)"/><ellipse cx="120" cy="208" rx="31" ry="40" fill="var(--ot-belly)"/>'+
+'<g class="darmL"><ellipse cx="66" cy="132" rx="12" ry="34" transform="rotate(-28 66 132)" fill="var(--ot-body)"/><circle cx="52" cy="102" r="13" fill="var(--ot-body)"/></g>'+
+'<g class="darmR"><ellipse cx="174" cy="132" rx="12" ry="34" transform="rotate(28 174 132)" fill="var(--ot-body)"/><circle cx="188" cy="102" r="13" fill="var(--ot-body)"/></g>'+
+'<g class="dhead"><circle cx="76" cy="62" r="14" fill="var(--ot-body)"/><circle cx="164" cy="62" r="14" fill="var(--ot-body)"/><circle cx="76" cy="62" r="6.5" fill="var(--ot-belly)"/><circle cx="164" cy="62" r="6.5" fill="var(--ot-belly)"/>'+
+'<ellipse cx="120" cy="104" rx="60" ry="54" fill="var(--ot-body)"/><ellipse cx="120" cy="124" rx="38" ry="30" fill="var(--ot-belly)"/>'+
+'<path d="M88 100 Q98 84 108 100" fill="none" stroke="var(--ot-ink)" stroke-width="4.5" stroke-linecap="round"/><path d="M132 100 Q142 84 152 100" fill="none" stroke="var(--ot-ink)" stroke-width="4.5" stroke-linecap="round"/>'+
+'<ellipse cx="120" cy="113" rx="9.5" ry="6.5" fill="var(--ot-ink)"/><path d="M98 122 Q120 156 142 122 Z" fill="#b8323a" stroke="var(--ot-ink)" stroke-width="2.5" stroke-linejoin="round"/><path d="M108 136 Q120 126 132 136 Q120 148 108 136 Z" fill="#f08a8a"/>'+
+'<ellipse cx="80" cy="120" rx="9" ry="6" fill="#f2a6a0" opacity=".75"/><ellipse cx="160" cy="120" rx="9" ry="6" fill="#f2a6a0" opacity=".75"/>'+
+'<g stroke="var(--ot-ink)" stroke-width="1.7" stroke-linecap="round" opacity=".55"><path d="M70 118 L48 113"/><path d="M70 124 L48 129"/><path d="M170 118 L192 113"/><path d="M170 124 L192 129"/></g></g>'+
+'</g>'+
+'<text class="dnote" x="14" y="70" font-size="30" fill="#ffd166">♪</text><text class="dnote" x="206" y="64" font-size="34" fill="#7be0ad">♫</text><text class="dnote" x="20" y="190" font-size="28" fill="#ff8fa3">♪</text><text class="dnote" x="204" y="186" font-size="28" fill="#8ecbff">♫</text></svg>';
+function cheerOverlay(){
+  if(document.getElementById('cheer'))return;
+  var el=document.createElement('div');el.id='cheer';el.setAttribute('role','dialog');el.setAttribute('aria-label','Plan dnia wykonany');
+  el.innerHTML='<canvas></canvas><div class="chi">'+DANCER+'<h2>Plan dnia wykonany!'+(S.name?' Brawo, '+esc(S.name):'')+'</h2><p>Wyderka tańczy z radości! Dotknij ekranu, żeby zamknąć.</p></div>';
+  document.body.appendChild(el);
+  var cv=el.querySelector('canvas'),cx=cv.getContext('2d'),W=0,H=0,P=[],T0=Date.now(),raf=0,closed=false,nextB=0;
+  function fit(){var r=window.devicePixelRatio||1;W=el.clientWidth;H=el.clientHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0)}
+  fit();
+  function burst(){var x=W*(0.15+Math.random()*0.7),y=H*(0.12+Math.random()*0.4),h=Math.floor(Math.random()*360),n=46;for(var i=0;i<n;i++){var a=Math.PI*2*i/n+Math.random()*0.2,v=1.6+Math.random()*3.2;P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,h:h+Math.random()*40})}}
+  function frame(){
+    if(closed)return;var t=Date.now()-T0;
+    cx.globalCompositeOperation='destination-out';cx.fillStyle='rgba(0,0,0,.18)';cx.fillRect(0,0,W,H);cx.globalCompositeOperation='lighter';
+    if(t>=nextB&&t<9000){burst();nextB=t+450+Math.random()*500}
+    P=P.filter(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=0.045;p.vx*=0.985;p.vy*=0.985;p.l-=0.011;if(p.l<=0)return false;cx.fillStyle='hsla('+p.h+',100%,62%,'+p.l+')';cx.beginPath();cx.arc(p.x,p.y,2.2,0,6.283);cx.fill();return true});
+    raf=requestAnimationFrame(frame)}
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!reduce)frame();
+  function close(){closed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',fit);el.remove()}
+  el.addEventListener('click',close);window.addEventListener('resize',fit);setTimeout(close,10000);
+}
+var cheerPrev=null,_renderOrig=null;
+function cheerWatch(){try{var d=dayDone(TODAY);if(cheerPrev===null){cheerPrev=d;return}if(d&&!cheerPrev&&S.cheerDay!==TODAY){S.cheerDay=TODAY;save();setTimeout(cheerOverlay,300)}cheerPrev=d}catch(e){}}
+function cheerCheck(d){cheerWatch()}
+_renderOrig=render;render=function(){var r=_renderOrig.apply(this,arguments);cheerWatch();return r};
 function bdOverlay(){
   var b=S.prof&&S.prof.birth;if(!b||document.getElementById('bday'))return;
   var el=document.createElement('div');el.id='bday';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Życzenia urodzinowe');
@@ -1451,6 +1510,7 @@ function sProfile(){
     '<div class="field"><label for="pf-bd">Data urodzenia</label><input id="pf-bd" type="date" min="1900-01-01" max="'+TODAY+'" value="'+(S.prof&&validBirth(S.prof.birth)?S.prof.birth:'')+'"><span class="hint">Wiek liczę automatycznie. W urodziny Wyderka złoży Ci życzenia.</span></div>'+
     '<div class="field"><label for="pf-age">Wiek</label><input id="pf-age" type="text" disabled value="'+(S.prof&&validBirth(S.prof.birth)?ageFrom(S.prof.birth):(S.prof&&S.prof.age||''))+'"></div>'+
     '<button class="btn wide" data-a="survey">Oblicz mój cel kalorii (ankieta)</button>'+
+    '<button class="btn wide" data-a="cheertest" style="margin-top:8px">Zobacz animację „plan dnia wykonany”</button>'+
     '<div class="field"><label for="s-kcal">Dzienny cel kalorii</label><input id="s-kcal" type="text" inputmode="numeric" value="'+S.kcal+'"><span class="hint">Wpisz nowy cel i kliknij Zastosuj. Gramatury i kalorie niezjedzonych posiłków od dziś przeliczą się automatycznie.</span><button class="btn primary" data-a="kcalapply" style="margin-top:8px">Zastosuj</button></div>'+
     (s.rescale?'<div class="resc"><b>Zmieniłeś cel z '+s.rescale.from+' na '+s.rescale.to+' kcal.</b><p class="hint">Przeliczyć zaplanowane posiłki od dziś o '+(s.rescale.to>=s.rescale.from?'+':'')+Math.round((s.rescale.to/s.rescale.from-1)*100)+'%? Zmieni się gramatura, kalorie i lista zakupów. Zjedzone i pominięte zostają bez zmian.</p><div class="prow2"><button class="btn primary" data-a="rescale">Przelicz plan</button><button class="btn" data-a="rescaleno">Nie teraz</button></div></div>':'')+
     mealsBlock()+splitBlock(s)+peopleBlock()+prefBlock('alg','Alergie i nietolerancje','Przepisy z tymi składnikami są ukryte w bibliotece i podpowiedziach.')+prefBlock('dis','Nie lubię','Przepisy z tymi składnikami dostają czerwony znaczek.')+prefBlock('like','Lubię','Przepisy z tymi składnikami dostają zielony znaczek.')+'<datalist id="pf-dl">'+prefOptions()+'</datalist>';
@@ -1614,6 +1674,7 @@ document.addEventListener('click',function(ev){
           for(j2=0;j2<cu&&nx<0;j2++)if(ok(es2[j2]))nx=j2;
           ui.dslide=ui.dslide||{};ui.dslide[q.d]=cu}
         render();
+        if(a==='eat'||a==='skip')cheerCheck(q.d);
         if(nx>=0)setTimeout(function(){carGo(nx)},180)}break;
     case 'batch':{var bf=findE(ds.e);if(!bf)break;var gid=bf.e.bg||uid(),added=0,skipped=0;bf.e.bg=gid;
       for(var bi=1;bi<=+ds.n;bi++){var bd=addDays(bf.d,bi),L=S.plan[bd]||[];
@@ -1723,6 +1784,7 @@ document.addEventListener('click',function(ev){
     case 'qmul':ui.qmul=+ds.m;{var kq={n:$('#q-n').value,k:$('#q-k').value,b:$('#q-b').value,t:$('#q-t').value,w:$('#q-w').value,s:$('#q-slot').value,r:$('#q-rep')?$('#q-rep').value:''};renderSheet();$('#q-n').value=kq.n;$('#q-k').value=kq.k;$('#q-b').value=kq.b;$('#q-t').value=kq.t;$('#q-w').value=kq.w;$('#q-slot').value=kq.s;if($('#q-rep'))$('#q-rep').value=kq.r}if(ui.qpre!=null)qapply();break;
     case 'qsave':quickSave();break;
     case 'survey':{var pr0=S.prof||{sex:'m',age:'',h:'',w:userW()||'',goal:'lose',rate:0.5,ad:1,at:1};ui.sheet={t:'survey',step:0,p:Object.assign({},pr0,{meals:MEALN()})};renderSheet();$('#sheet').scrollTop=0;break}
+    case 'cheertest':cheerOverlay();break;
     case 'svnext':{svsync();var pp=ui.sheet.p,stp=svSteps(pp),cs=ui.sheet.step||0,er='';
       if(cs===2&&!(validBirth(pp.birth)&&ageFrom(pp.birth)>=10))er='Wpisz poprawną datę urodzenia';
       else if(cs===3&&!(+pp.h>=100&&+pp.h<=250))er='Wpisz wzrost w centymetrach (100–250)';
@@ -1901,7 +1963,7 @@ function buildDocs(){
 function applyDocs(d,ts){
   var plan={};(d.meta.months||[]).forEach(function(mo){var m=d['plan-'+mo];if(m)for(var k in m)plan[k]=m[k]});
   S.plan=plan;
-  var st=d.settings||{};['bdShown','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null});
+  var st=d.settings||{};['bdShown','cheerDay','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null});
   var rm=d.rmeta||{};S.recipes.forEach(function(r){if(isZ(r)){var m=rm[r.id];r.fav=m?m.fav:false;if(m&&m.note)r.note=m.note;else delete r.note}});
   var keep=S.recipes.filter(isZ);(d.meta.recs||[]).forEach(function(id){var c=d['rec-'+id];if(c)keep.push(c)});S.recipes=keep;
   for(var x in S.plan)S.plan[x]=S.plan[x].filter(function(e){return R(e.rid)});
