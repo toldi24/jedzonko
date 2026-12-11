@@ -11,7 +11,7 @@ function ok(v){return v&&!/WKLEJ_TUTAJ/.test(v)}
 
 /* ---------- ekran logowania ---------- */
 var CSS='#lg{position:fixed;inset:0;z-index:99999;background:var(--bg,#f2f8f4);color:var(--fg,#12251c);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));font:16px/1.45 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}'+
-'#lg .box{width:100%;max-width:380px;background:var(--surface,#fff);border:1px solid var(--line,#d9e6dd);border-radius:18px;padding:28px 24px;box-sizing:border-box}'+
+'#lg .lgbox{display:block;height:auto;min-height:0;width:100%;max-width:380px;background:var(--surface,#fff);border:1px solid var(--line,#d9e6dd);border-radius:18px;padding:28px 24px;box-sizing:border-box}'+
 '#lg h1{font:600 30px Newsreader,Georgia,serif;margin:0 0 4px}#lg p{margin:0 0 16px;color:var(--muted,#5d7167);font-size:14px}'+
 '#lg label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}'+
 '#lg input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:12px 14px;border-radius:12px;border:1px solid var(--line,#d9e6dd);background:var(--bg,#f2f8f4);color:inherit;margin-bottom:12px}'+
@@ -22,7 +22,7 @@ var CSS='#lg{position:fixed;inset:0;z-index:99999;background:var(--bg,#f2f8f4);c
 function lgBox(html){
   var el=$('lg');
   if(!el){var st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);el=document.createElement('div');el.id='lg';document.body.appendChild(el)}
-  el.innerHTML='<div class="box">'+html+'</div>';return el;
+  el.innerHTML='<div class="lgbox">'+html+'</div>';return el;
 }
 function hideLogin(){var el=$('lg');if(el)el.remove()}
 function showMsg(html){lgBox('<h1>Jedzonko</h1><p>'+html+'</p>')}
