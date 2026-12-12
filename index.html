@@ -422,7 +422,7 @@ function plate(r,big){
 }
 function rTime(r){return r&&(r.total||r.prep)||0}
 function sortChips(){
-  var T=[[0,'Dowolny'],[15,'do 15 min'],[30,'do 30 min'],[60,'do 60 min']],O=[['az','A–Z'],['time','Czas'],['kcal','Kalorie'],['prot','Białko']];
+  var T=[[0,'Dowolny'],[15,'do 15 min'],[30,'do 30 min'],[60,'do 60 min']],O=[['az','A–Z'],['time','Czas'],['kcal','Kalorie'],['prot','Białko']];if(ui.sheet&&ui.sheet.t==='pick')O.push(['mac','Pod makra']);
   var on=!!(ui.maxT||ui.qprot||ui.qkc);
   return '<div class="chips hs" role="group" aria-label="Szybkie filtry">'+
     [[15,'Do 15 min'],[30,'Do 30 min']].map(function(x){return '<button class="chip'+(ui.maxT===x[0]?' sel':'')+'" data-a="tmax" data-n="'+(ui.maxT===x[0]?0:x[0])+'" aria-pressed="'+(ui.maxT===x[0])+'">'+x[1]+'</button>'}).join('')+
@@ -477,6 +477,18 @@ document.addEventListener('scroll',function(ev){
     if(pg!==1){ui.date=addDays(ui.date,(pg-1)*7);render()}
   },140);
 },true);
+function macroTargets(d){
+  var k=dayKcal(d),pp=20,fp=32,rs=null;
+  try{if(S.prof)rs=survCalc(S.prof)}catch(e){}
+  if(rs){pp=rs.pp;fp=rs.fp}
+  if(S.macro&&S.macro.pp>0&&S.macro.fp>0){pp=S.macro.pp;fp=S.macro.fp}
+  var cp=100-pp-fp;return {b:Math.round(k*pp/400),t:Math.round(k*fp/900),w:Math.round(k*cp/400)};
+}
+function macroBox(d,eaten){
+  var t=macroTargets(d),one=function(v,tg,l){var ov=v-tg,over=ov>Math.max(3,tg*0.10);
+    return '<div'+(over?' style="border-color:var(--warn)"':'')+'><b'+(over?' style="color:var(--warn)"':'')+'>'+v+'</b> / '+tg+' g<span>'+l+'</span>'+(over?'<span style="color:var(--warn);font-weight:600">+'+ov+' g ponad cel</span>':'')+'</div>'};
+  return '<div class="macros">'+one(eaten.b,t.b,'Białko')+one(eaten.t,t.t,'Tłuszcz')+one(eaten.w,t.w,'Węglowodany')+'</div>';
+}
 function gauge(label,v,target,cl,ov){
   var p=Math.max(0,Math.min(100,target?v/target*100:0));
   var arc='M10 72A60 60 0 0 1 130 72';
@@ -507,6 +519,31 @@ function wChart(){
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Wykres wagi, ostatnie '+ks.length+' pomiarów" style="display:block"><path d="'+path+'" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+l[0].toFixed(1)+'" cy="'+l[1].toFixed(1)+'" r="4.5" fill="var(--accent)"/></svg>'+
     '<div class="wl"><span>'+fmt(mn)+' kg</span><span>'+short(ks[0])+' – '+short(ks[ks.length-1])+'</span><span>'+fmt(mx)+' kg</span></div>';
 }
+function trendInfo(){
+  var P=S.prof;if(!P||!(P.goal==='lose'||P.goal==='gain'||P.goal==='keep'))return null;
+  var ks=Object.keys(S.weights||{}).sort(),since=S.kcalSince||(ks[0]||TODAY);
+  ks=ks.filter(function(k){return k>=since&&k<=TODAY}).slice(-28);
+  if(ks.length<3)return null;
+  var t0=new Date(ks[0]+'T12:00:00').getTime(),xs=ks.map(function(k){return (new Date(k+'T12:00:00').getTime()-t0)/864e5}),ys=ks.map(function(k){return +S.weights[k]});
+  var span=xs[xs.length-1];if(span<14)return null;
+  var n=xs.length,mx=xs.reduce(function(a,b){return a+b},0)/n,my=ys.reduce(function(a,b){return a+b},0)/n,num=0,den=0;
+  for(var i=0;i<n;i++){num+=(xs[i]-mx)*(ys[i]-my);den+=(xs[i]-mx)*(xs[i]-mx)}
+  if(!(den>0))return null;
+  var rate=num/den*7,rt=+P.rate||(P.goal==='gain'?0.25:0.5),exp=P.goal==='lose'?-rt:P.goal==='gain'?rt:0;
+  var diff=rate-exp,thr=P.goal==='keep'?0.25:0.15;
+  if(Math.abs(diff)<thr)return {ok:true,rate:rate,exp:exp,weeks:Math.round(span/7*10)/10};
+  var d=-diff*1100;d=Math.max(-300,Math.min(300,Math.round(d/50)*50));
+  var minK=P.sex==='m'?1500:1200;if(S.kcal+d<minK)d=minK-S.kcal;
+  if(!d)return {ok:true,rate:rate,exp:exp,weeks:Math.round(span/7*10)/10};
+  return {ok:false,rate:rate,exp:exp,delta:d,weeks:Math.round(span/7*10)/10};
+}
+function trendCard(){
+  if(S.trendSnooze&&S.trendSnooze>TODAY)return '';
+  var t=trendInfo();if(!t)return '';
+  var r=function(x){return (x>0?'+':'')+fmt(Math.round(x*100)/100)};
+  if(t.ok)return '<div class="resc"><b>Waga idzie zgodnie z planem</b><p class="hint" style="margin-bottom:0">Przez '+fmt(t.weeks)+' tyg. zmiana to '+r(t.rate)+' kg tygodniowo (plan: '+r(t.exp)+'). Cel kalorii zostaje.</p></div>';
+  return '<div class="resc"><b>Proponuję zmienić cel o '+(t.delta>0?'+':'')+t.delta+' kcal</b><p class="hint">Przez '+fmt(t.weeks)+' tyg. Twoja waga zmienia się o '+r(t.rate)+' kg tygodniowo, a plan zakłada '+r(t.exp)+' kg. Nowy cel: '+(S.kcal+t.delta)+' kcal.</p><div class="prow2"><button class="btn primary" data-a="trendapply">Zastosuj</button><button class="btn" data-a="trendno">Nie teraz</button></div></div>';
+}
 function bodyBlock(d){
   var ml=waterMl(d),goal=Math.round((S.water||2)*1000),pct=Math.min(100,Math.round(ml/goal*100));
   var cur=(S.weights||{})[d],lw=lastWeight(),ks=Object.keys(S.weights||{}).sort(),first=ks.length?S.weights[ks[0]]:null;
@@ -516,7 +553,7 @@ function bodyBlock(d){
     '<div class="prow2"><button class="btn" data-a="wadd" data-n="250">+250 ml</button><button class="btn" data-a="wadd" data-n="500">+500 ml</button><button class="btn" data-a="wadd" data-n="-250" '+(ml?'':'disabled')+'>−250 ml</button></div></div>'+
     '<div class="sech"><h2>Waga</h2></div><div class="wbox">'+
     '<div class="wtop"><b>'+(cur!=null?fmt(cur)+' kg':lw?fmt(lw.v)+' kg':'—')+'</b><span>'+(cur!=null?'zapisana dziś':lw?'ostatni pomiar: '+short(lw.d):'brak pomiarów')+(diff!==null?' · od początku '+(diff>0?'+':'')+fmt(diff)+' kg':'')+'</span></div>'+
-    '<div class="prow2"><input id="w-in" type="text" inputmode="decimal" autocomplete="off" placeholder="Waga w kg, np. 82,4" aria-label="Waga w kilogramach"><button class="btn" data-a="wsave">Zapisz</button></div>'+wChart()+'</div>';
+    '<div class="prow2"><input id="w-in" type="text" inputmode="decimal" autocomplete="off" placeholder="Waga w kg, np. 82,4" aria-label="Waga w kilogramach"><button class="btn" data-a="wsave">Zapisz</button></div>'+wChart()+'</div>'+trendCard();
 }
 function carIdx(es,d){
   ui.dslide=ui.dslide||{};
@@ -530,7 +567,7 @@ function otterCard(es,d){
   var eatenN=es.filter(function(e){return e.st==='eaten'}).length;
   if(!eatenN||!es.every(function(e){return e.st==='eaten'||e.st==='skip'}))return '';
   var k=sum(es.filter(function(e){return e.st==='eaten'})).kcal,t=dayKcal(d),pct=Math.round(k/t*100);
-  var msg=pct>=90&&pct<=110?'Idealnie w celu!':pct<90?'Zjedzone '+k+' kcal, trochę poniżej celu.':'Zjedzone '+k+' kcal, trochę ponad celem.';
+  var df=k-t,msg=Math.abs(df)<=30?'Idealnie w celu!':df<0?'Zjedzone '+k+' kcal, czyli '+Math.abs(df)+' kcal poniżej celu.':'Zjedzone '+k+' kcal, czyli '+df+' kcal ponad celem.';
   return '<div class="ottercard">'+OTTER+'<div><b>Plan na dziś wykonany!</b><p>Świetna robota, Wyderka jest z Ciebie dumna. '+msg+'</p></div></div>';
 }
 function mealCar(es,d){
@@ -564,7 +601,7 @@ function vDiary(){
   var h=brandRow()+'<header class="top"><h1>'+dayTitle(d)+'</h1></header>'+strip(d)+propB+ordB+offB+
     (ui.autoBanner?'<div class="resc"><b>Uzupełniłem plan: '+ui.autoBanner.n+' posiłków ('+ui.autoBanner.days+' dni).</b><div class="prow2"><button class="btn" data-a="autoundo">Cofnij</button><button class="btn" data-a="autobanx">OK</button></div></div>':'')+
     '<section class="gauges">'+gauge('Spożyte kcal',eaten.kcal,dayKcal(d),'g-eat')+(dayKcal(d)>=eaten.kcal?gauge('Pozostało kcal',dayKcal(d)-eaten.kcal,dayKcal(d),'g-rem'):gauge('Ponad cel',eaten.kcal-dayKcal(d),dayKcal(d),'g-rem',true))+'</section>'+
-    '<div class="macros"><div><b>'+eaten.b+'</b> / '+planned.b+' g<span>Białko</span></div><div><b>'+eaten.t+'</b> / '+planned.t+' g<span>Tłuszcz</span></div><div><b>'+eaten.w+'</b> / '+planned.w+' g<span>Węglowodany</span></div></div>'+
+    macroBox(d,eaten)+
     '<div class="sech"><h2>Posiłki</h2></div>';
   h+=es.length?mealCar(es,d):'<div class="empty"><span>Na ten dzień nie ma jeszcze posiłków.</span></div>';
   h+=otterCard(es,d);
@@ -585,7 +622,7 @@ function vPlan(){
     '<h2 class="dayh">'+DOWL[dIdx(d)]+' '+short(d)+'</h2>';
   h+=es.length?es.map(planRow).join(''):'<div class="empty"><span>Brak posiłków w tym dniu.</span><button class="btn primary" data-a="add">'+I.plus+'Dodaj posiłek</button></div>';
   if(es.length){
-    h+='<div class="tot">Zjedz: <b>'+t.kcal+' kcal</b> · B: <b>'+t.b+' g</b> · T: <b>'+t.t+' g</b> · W: <b>'+t.w+' g</b></div>';
+    h+='<div class="tot">Zjedz: <b>'+t.kcal+' kcal</b> (cel '+dayKcal(d)+')</div>'+macroBox(d,t);
     if(ui.edit)h+='<button class="btn wide" data-a="add">'+I.plus+'Dodaj posiłek</button>';
   }
   h+='<div class="tot water">Wypij co najmniej <b>'+fmt(S.water)+' l</b> wody</div>'+
@@ -612,6 +649,12 @@ function catChips(sel,act){
   }).join('')+'</div>'+((S.dis||[]).length||(S.like||[]).length?'<div class="chips">'+((S.dis||[]).length?'<button class="chip'+(ui.hideDis?' sel':'')+'" data-a="tgl" data-k="hideDis">Ukryj niechciane</button>':'')+((S.like||[]).length?'<button class="chip'+(ui.onlyLike?' sel':'')+'" data-a="tgl" data-k="onlyLike">Tylko lubiane</button>':'')+'</div>':'');
 }
 function nrm(t){return String(t||'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
+function macTag(r){
+  if(!(r.kcal>0))return '';
+  var pp=Math.round(r.b*400/r.kcal),fp=Math.round(r.t*900/r.kcal),T=macroTargets(TODAY),k=S.kcal||1,tf=Math.round(T.t*900/k),tp=Math.round(T.b*400/k);
+  var fo=fp>tf+4,po=pp<tp-6;
+  return '<span class="rm" style="display:block;margin-top:2px">Białko '+pp+'%'+(po?' <b style="color:var(--warn)">(mało)</b>':'')+' · Tłuszcz '+fp+'%'+(fo?' <b style="color:var(--warn)">(dużo)</b>':'')+'</span>';
+}
 function recList(q,act){
   var words=nrm(q).split(/\s+/).filter(Boolean),sel=act==='open-r'?ui.rcat:ui.pcat,hit={};
   var list=S.recipes.filter(function(r){var t=rTime(r);
@@ -624,15 +667,17 @@ function recList(q,act){
     if(ok){hit[r.id]=1;return true}
     return false});
   var so=ui.rsort||'az',tk=function(r){var t=rTime(r);return t>0?t:99999};
+  var mw=null,mc=function(r){var sl0=ms.sl,sh0=splitSh(sl0);return {r:r,ratio:sh0>0&&r.kcal>0?S.kcal*sh0/r.kcal:1}},ms={};
+  if(so==='mac'&&act==='pick'&&ui.sheet){var sh=ui.sheet,en=sh.eid?findE(sh.eid):null;ms.sl=en?en.e.slot:(sh.ps!=null?sh.ps:nextSlot(ui.date));mw=macWant(en?en.d:ui.date,ms.sl,ACT(),en?en.e.id:null)}
   list.sort(function(a,b){
     var d=0;
-    if(so==='time')d=tk(a)-tk(b);else if(so==='kcal')d=a.kcal-b.kcal;else if(so==='prot')d=b.b-a.b;
+    if(so==='time')d=tk(a)-tk(b);else if(so==='kcal')d=a.kcal-b.kcal;else if(so==='prot')d=b.b-a.b;else if(so==='mac'&&mw)d=macDev(mc(a),mw)-macDev(mc(b),mw);
     if(words.length&&so==='az'&&hit[a.id]!==hit[b.id])return hit[a.id]-hit[b.id];
     return d||a.name.localeCompare(b.name,'pl')});
   if(!list.length)return '<div class="empty"><span>Nic nie znaleziono'+(words.length?' dla „'+esc(String(q).trim())+'”. Spróbuj krótszego słowa lub zdejmij filtry.':ui.maxT||ui.qprot||ui.qkc?'. Zdejmij filtry (część przepisów nie ma wpisanego czasu).':' w tej kategorii.')+'</span></div>';
   var cnt='<p class="hint" style="margin:4px 2px 8px">Znaleziono: '+list.length+(words.length?' (najpierw trafienia w nazwie)':'')+'</p>';
   return cnt+list.map(function(r){
-    var row='<button class="rrow" data-a="'+act+'" data-r="'+r.id+'">'+plate(r)+'<span><span class="rn">'+esc(r.name)+(r.ex?'<span class="tag">przykład</span>':'')+'</span><br><span class="rm">'+(hit[r.id]===1?'ze składnikiem: '+esc(words.map(function(w){var g=(r.ing||[]).find(function(g){return nrm(g.n).indexOf(w)>=0});return g?g.n:w}).filter(function(x,i,a){return a.indexOf(x)===i}).join(', '))+' · ':'')+(sel==='all'||sel==='fav'?catName(r.cat)+' · ':'')+r.kcal+' kcal · B: '+r.b+' g · T: '+r.t+' g · W: '+r.w+' g</span>'+timeTag(r)+prefBadges(r)+'</span></button>';
+    var row='<button class="rrow" data-a="'+act+'" data-r="'+r.id+'">'+plate(r)+'<span><span class="rn">'+esc(r.name)+(r.ex?'<span class="tag">przykład</span>':'')+'</span><br><span class="rm">'+(hit[r.id]===1?'ze składnikiem: '+esc(words.map(function(w){var g=(r.ing||[]).find(function(g){return nrm(g.n).indexOf(w)>=0});return g?g.n:w}).filter(function(x,i,a){return a.indexOf(x)===i}).join(', '))+' · ':'')+(sel==='all'||sel==='fav'?catName(r.cat)+' · ':'')+r.kcal+' kcal · B: '+r.b+' g · T: '+r.t+' g · W: '+r.w+' g</span>'+macTag(r)+timeTag(r)+prefBadges(r)+'</span></button>';
     return '<div class="rwrap">'+row+'<button class="lupa" data-a="pvopen" data-r="'+esc(r.id)+'" data-p="'+act+'" aria-label="Podgląd przepisu: '+esc(r.name)+'">'+I.search+'</button>'+(act==='open-r'?'<button class="lupa" data-a="rswap" data-r="'+esc(r.id)+'" aria-label="Wymień posiłek w planie na: '+esc(r.name)+'">'+I.swap+'</button>':'')+'</div>';
   }).join('');
 }
@@ -690,6 +735,7 @@ function shopData(){
         if(g.gr>0&&u!=='g'&&u!=='ml'){if(WHOLE[u]&&S.roundShop!==false&&!(sb&&NUT[sb])&&g.a>0){gpp=g.gr/g.a}else{a=g.gr;u='g'}}
         if(sb&&NUT[sb]&&NUT[g.n]&&gramsOf(g)>0){a=gramsOf(g)*NUT[g.n][0]/NUT[sb][0];u='g';nm=sb;cc=ingCat(sb);var pi2=pieceInfo(sb);if(pi2&&WHOLE[pi2.u]&&S.roundShop!==false){a=a/pi2.gpp;u=pi2.u;gpp=pi2.gpp}}
         if(!sb)a*=fov;
+        if(u==='g'&&S.roundShop!==false){var fw0=fruitPc({n:nm});if(fw0>0){a=a/fw0;u='sztuka';gpp=fw0}}
         var key=(nm+'|'+u).toLowerCase();
         if(!map[key])map[key]={key:key,n:nm,u:u,c:cc,a:0,gpp:gpp,src:[]};
         var cb=a*(e.k||1)*pmul(e);map[key].a+=cb;
@@ -707,7 +753,7 @@ function fruitPc(it){var n=it.n||'';if(/sok |suszon|dżem|konserw|puree|mus |sos
 function shopAmt(it){
   var a=it.a,u=it.u;
   if(WHOLE[u]&&S.roundShop!==false){var st=pstepS(it),w=Math.max(st,Math.ceil(a/st-0.02)*st);return fmt(w)+' '+WHOLE[u]+(it.gpp?' (ok. '+(isBasic(it)?Math.round(w*it.gpp/10)*10:Math.round(w*it.gpp/5)*5)+' g)':'')}
-  if(u==='g'){var gtxt=a>=1000?fmt(Math.round(a/10)/100)+' kg':(isBasic(it)?Math.max(10,Math.round(a/10)*10):Math.max(5,Math.round(a/5)*5))+' g';var fw=fruitPc(it);if(fw&&a>=fw*0.4){var st2=1,np=Math.max(st2,Math.round(a/fw/st2)*st2);gtxt=fmt(np)+' szt. (ok. '+Math.round(np*fw/5)*5+' g)'}return gtxt}
+  if(u==='g'){var gtxt=a>=1000?fmt(Math.round(a/10)/100)+' kg':(isBasic(it)?Math.max(10,Math.round(a/10)*10):Math.max(5,Math.round(a/5)*5))+' g';var fw=fruitPc(it);if(fw&&a>=fw*0.4){var st2=1,np=Math.max(st2,Math.ceil(a/fw/st2-0.2)*st2);gtxt=fmt(np)+' szt. (ok. '+Math.round(np*fw/5)*5+' g)'}return gtxt}
   if(u==='ml'){if(a>=1000)return fmt(Math.round(a/10)/100)+' l';return Math.max(5,Math.round(a/5)*5)+' ml'}
   return amt(a)+' '+u;
 }
@@ -1297,9 +1343,21 @@ function autoCands(slot){
     return {r:r,ratio:ratio,like:pm(r,'like').length>0};
   });
 }
-function autoPick(list,likes){
+function macWant(d,sl,slots,exId){
+  var T=macroTargets(d),dm={b:0,t:0,w:0},rs=0,sh=splitSh(sl);
+  (S.plan[d]||[]).forEach(function(e){if(e.st==='skip'||e.id===exId)return;var v=val(e);if(v){dm.b+=v.b;dm.t+=v.t;dm.w+=v.w}});
+  var has=(S.plan[d]||[]).filter(function(e){return e.id!==exId}).map(function(e){return e.slot});
+  slots.forEach(function(x){if(has.indexOf(x)<0||x===sl)rs+=splitSh(x)});
+  var f=rs>0&&sh>0?Math.min(1,sh/rs):0.3;
+  return {b:Math.max(5,(T.b-dm.b)*f),t:Math.max(3,(T.t-dm.t)*f),w:Math.max(10,(T.w-dm.w)*f)};
+}
+function macDev(c,want){
+  var r=c.r,k=c.ratio,eb=(r.b*k-want.b)/want.b,et=(r.t*k-want.t)/want.t,ew=(r.w*k-want.w)/want.w;
+  return Math.abs(eb)*(eb<0?1.2:0.8)+Math.abs(et)*(et>0?1.5:0.6)+Math.abs(ew)*0.4;
+}
+function autoPick(list,likes,want){
   var tot=0,w=list.map(function(c){
-    var x=1/(1+3*Math.abs(c.ratio-1));if(c.ratio<0.5||c.ratio>2)x*=0.15;if(likes&&c.like)x*=4;if(c.r.fav)x*=1.5;tot+=x;return x});
+    var x=1/(1+3*Math.abs(c.ratio-1));if(want)x*=1/(1+6*macDev(c,want));if(c.ratio<0.5||c.ratio>2)x*=0.15;if(likes&&c.like)x*=4;if(c.r.fav)x*=1.5;tot+=x;return x});
   if(!(tot>0))return null;
   var t=Math.random()*tot;for(var i=0;i<list.length;i++){t-=w[i];if(t<=0)return list[i]}
   return list[list.length-1];
@@ -1314,16 +1372,28 @@ function autoRun(){
     var has=sorted(d).map(function(e){return e.slot}),used={};
     for(var g=-a.gap;g<=a.gap;g++){(S.plan[addDays(d,g)]||[]).forEach(function(e){used[e.rid]=1})}
     var did=false;
-    a.slots.forEach(function(sl){
-      if(has.indexOf(sl)>=0)return;
-      var all=pools[sl];if(!all.length){miss[sl]=1;return}
-      var ok=all.filter(function(c){return !used[c.r.id]});
-      var near=ok.filter(function(c){return c.ratio>=0.6&&c.ratio<=1.6});
-      if(near.length>=3)ok=near;
-      if(!ok.length)ok=all.filter(function(c){var o=0;(S.plan[d]||[]).forEach(function(e){if(e.rid===c.r.id)o=1});return !o});
-      var c=autoPick(ok,a.likes);if(!c)return;
-      var ent={id:uid(),rid:c.r.id,slot:sl,k:S.autoFit===false?1:Math.max(0.3,Math.min(3,Math.round(c.ratio*1000)/1000))};
-      (S.plan[d]=S.plan[d]||[]).push(ent);added.push(ent.id);used[c.r.id]=1;did=true;
+    var open=a.slots.filter(function(sl){return has.indexOf(sl)<0}),best=null;
+    var T=macroTargets(d),base={b:0,t:0,w:0};
+    (S.plan[d]||[]).forEach(function(e){if(e.st==='skip')return;var v=val(e);if(v){base.b+=v.b;base.t+=v.t;base.w+=v.w}});
+    for(var tr=0;tr<(open.length?70:0);tr++){
+      var combo=[],usedT=Object.assign({},used),ms={b:base.b,t:base.t,w:base.w};
+      open.forEach(function(sl){
+        var all=pools[sl];if(!all.length){miss[sl]=1;return}
+        var ok=all.filter(function(c){return !usedT[c.r.id]});
+        var near=ok.filter(function(c){return c.ratio>=0.6&&c.ratio<=1.6});
+        if(near.length>=3)ok=near;
+        if(!ok.length)ok=all.filter(function(c){var o=0;(S.plan[d]||[]).forEach(function(e){if(e.rid===c.r.id)o=1});return !o});
+        var c=autoPick(ok,a.likes);if(!c)return;
+        var kk=S.autoFit===false?1:Math.max(0.3,Math.min(3,Math.round(c.ratio*1000)/1000));
+        usedT[c.r.id]=1;ms.b+=c.r.b*kk;ms.t+=c.r.t*kk;ms.w+=c.r.w*kk;combo.push({sl:sl,c:c,k:kk});
+      });
+      var eb=(ms.b-T.b)/T.b,et=(ms.t-T.t)/T.t,ew=(ms.w-T.w)/T.w;
+      var sc=Math.abs(eb)*(eb<0?1.3:0.8)+Math.abs(et)*(et>0?1.6:0.6)+Math.abs(ew)*0.5;
+      if(!best||sc<best.sc)best={sc:sc,combo:combo};
+    }
+    if(best)best.combo.forEach(function(x){
+      var ent={id:uid(),rid:x.c.r.id,slot:x.sl,k:x.k};
+      (S.plan[d]=S.plan[d]||[]).push(ent);added.push(ent.id);used[x.c.r.id]=1;did=true;
     });
     if(did)days++;
     var rp=Math.max(1,a.rep||1);
@@ -1374,17 +1444,16 @@ var RATES={lose:[[0.25,'Wolno','−0,25 kg/tydz.'],[0.5,'Umiarkowanie','−0,5 k
 var TKINDS=[['Spacer / szybki marsz',3.8],['Siłownia / trening siłowy',5],['Bieganie',9],['Rower',7],['Pływanie',7],['Sport zespołowy',7],['HIIT / crossfit',8],['Inny trening',6]];
 var AD=[['Bardzo niski','Siedząca praca, lekkie prace domowe, spacer tylko do autobusu'],['Niski','Siedząca lub stojąca praca z przemieszczaniem się w ciągu dnia, cięższe prace domowe'],['Średni','Praca fizyczna, duża ilość ruchu w ciągu dnia'],['Wysoki','Wielogodzinna ciężka praca fizyczna, bardzo dużo ruchu w ciągu dnia']];
 var AT=[['Bardzo niski','Brak treningów'],['Niski','Treningi 1–3 dni w tygodniu'],['Średni','Treningi 4–5 dni w tygodniu'],['Wysoki','Codzienne treningi']];
-var PALD=[1.2,1.3,1.45,1.6],PALT=[0,0.1,0.2,0.3];
+var PALTAB=[[1.40,1.50,1.70,2.00],[1.45,1.55,1.70,2.00],[1.55,1.60,1.80,2.10],[1.80,1.90,2.10,2.20]];
 function survCalc(p){
   var w=+p.w,h=+p.h,a=+p.age;if(!(w>0&&h>0&&a>0))return null;
-  var bmr=10*w+6.25*h-5*a+(p.sex==='m'?5:-161),pal=(p.ad!=null&&p.at!=null)?(PALD[+p.ad]||1.3)+(PALT[+p.at]||0):(+p.act||1.375),tdee=bmr*pal,adj=0;
+  var ibw=(p.sex==='m'?50:45.5)+2.3*(h/2.54-60),wb=(w/((h/100)*(h/100))>=30&&ibw>0&&ibw<w)?ibw+0.35*(w-ibw):w;var bmr=(a>=18?(a<30?(p.sex==='m'?15.057*wb+692.2:14.818*wb+486.6):(a<60?(p.sex==='m'?11.472*wb+873.1:8.126*wb+845.6):(p.sex==='m'?11.711*wb+587.7:9.082*wb+658.5))):10*wb+6.25*h-5*a+(p.sex==='m'?5:-161)),pal=((p.ad!=null&&p.at!=null)?((PALTAB[+p.ad]||PALTAB[1])[+p.at]||1.55):(+p.act||1.375)),tdee=bmr*pal,adj=0;
   var rate=+p.rate||(p.goal==='gain'?0.25:0.5);
-  if(p.goal==='lose')adj=-rate*7700/7;else if(p.goal==='gain')adj=rate*7700/7;
+  if(p.goal==='lose')adj=-rate*7000/7;else if(p.goal==='gain')adj=rate*7000/7;
   var target=tdee+adj,minK=p.sex==='m'?1500:1200,warn='';
   if(target<minK){target=minK;warn='Wyliczony cel był niższy niż bezpieczne minimum ('+minK+' kcal), więc ustawiłem minimum. Wybierz wolniejsze tempo albo skonsultuj plan z dietetykiem.'}
   target=Math.round(target/10)*10;
-  var pg=Math.round(w*(p.goal==='lose'?1.8:p.goal==='gain'?1.6:1.4));if(pg*4>target*0.35)pg=Math.round(target*0.35/4);
-  var fg=Math.round(target*0.25/9),cg=Math.max(0,Math.round((target-pg*4-fg*9)/4));
+  var tw0=+p.tw,pw=(p.goal==='lose'&&tw0>0&&tw0<w)?tw0:w;var pg=Math.round(target*0.20/4);pg=Math.max(Math.round(pw*1.2),Math.min(Math.round(pw*2.0),pg));var fg=Math.round(target*0.32/9),cg=Math.max(0,Math.round((target-pg*4-fg*9)/4));
   var r={bmr:Math.round(bmr),tdee:Math.round(tdee),target:target,adj:Math.round(adj),warn:warn,pal:Math.round(pal*100)/100,
     prot:pg,fat:fg,carb:cg,pp:Math.round(pg*400/target),fp:Math.round(fg*900/target)};r.cp=100-r.pp-r.fp;
   var tw=+p.tw;if(p.goal!=='keep'&&tw>0&&((p.goal==='lose'&&tw<w)||(p.goal==='gain'&&tw>w))){r.weeks=Math.ceil(Math.abs(w-tw)/rate);r.date=addDays(TODAY,r.weeks*7)}
@@ -1395,6 +1464,7 @@ function svRes(res){
   if(!res)return '<p class="hint">Uzupełnij wcześniejsze kroki, a pokażę wynik.</p>';
   var ring=function(v,l,pc){return '<div class="ringw"><b>'+v+' g</b><span>'+l+'</span><span>'+pc+'%</span></div>'};
   return '<div class="hero" style="padding-bottom:6px"><span class="sub">TWÓJ WYNIK</span><h1 style="font-size:2.6rem">'+res.target+' kcal</h1><span class="sub">dziennego zapotrzebowania kalorycznego</span></div>'+
+    '<p class="hint" style="text-align:center;margin:0 0 10px">Realny zakres: <b>'+(Math.round(res.target*0.95/10)*10)+'–'+(Math.round(res.target*1.05/10)*10)+' kcal</b>. Kalkulator to szacunek (błąd ok. 5%), po 2–3 tygodniach dopasuję cel do Twojej wagi.</p>'+
     '<div class="rings" style="grid-template-columns:repeat(3,1fr);margin:6px 0 14px">'+ring(res.prot,'Białka',res.pp)+ring(res.fat,'Tłuszcze',res.fp)+ring(res.carb,'Węglowodany',res.cp)+'</div>'+
     (res.date?'<div class="resc"><b>Cel osiągniesz około '+fmtDate(res.date)+'</b><p class="hint" style="margin-bottom:0">'+fmt(+ui.sheet.p.w)+' kg → '+fmt(+ui.sheet.p.tw)+' kg, czyli '+res.weeks+' tyg. przy tempie '+fmt(+ui.sheet.p.rate||0.5)+' kg tygodniowo.</p></div>':'')+
     '<p class="hint">Podstawowa przemiana materii: '+res.bmr+' kcal. Całkowite zapotrzebowanie: '+res.tdee+' kcal. '+(res.adj?(res.adj>0?'Nadwyżka':'Deficyt')+': '+Math.abs(res.adj)+' kcal dziennie.':'Bez deficytu i nadwyżki.')+' To szacunek, który może się różnić w zależności od indywidualnych cech.</p>'+(res.warn?'<p class="err">'+res.warn+'</p>':'')+
@@ -1445,25 +1515,26 @@ function sSurvey(){
     '<div class="stack">'+(cur<8?'<button class="btn primary wide" data-a="svnext">Dalej</button>':'')+(st>0?'<button class="btn wide" data-a="svback">Wstecz</button>':'')+'</div>'+
     '<p class="hint" style="margin-top:14px">Wzór Mifflina-St Jeora. To szacunek, nie porada medyczna. Przy chorobach, ciąży lub zaburzeniach odżywiania skonsultuj plan z lekarzem lub dietetykiem.</p>';
 }
-function dayKcal(d){var t=S.train&&S.train[d];return S.kcal+(t?Math.round(t.kcal*(S.eatBack==null?0.5:S.eatBack)):0)}
+function dayKcal(d){return S.kcal}
 function userW(){var l=lastWeight();return l?l.v:(S.prof&&S.prof.w)||75}
 function trainBlock(d){
   var t=(S.train||{})[d],eb=S.eatBack==null?0.5:S.eatBack;
   var h='<div class="sech"><h2>Trening</h2></div><div class="wbox">';
   if(t){
     var bonus=Math.round(t.kcal*eb);
-    h+='<div class="wtop"><b>'+esc(t.kind)+', '+t.min+' min</b><span>spalone ok. '+t.kcal+' kcal</span></div><p class="hint" style="margin:0 0 8px">Cel tego dnia: '+S.kcal+' + '+bonus+' = <b>'+(S.kcal+bonus)+' kcal</b> (dodaję '+Math.round(eb*100)+'% spalonych kcal).</p>'+
-      '<div class="prow2"><button class="btn" data-a="trainfill">Dodaj do posiłków</button><button class="btn" data-a="trainno">Usuń trening</button></div>';
+    h+='<div class="wtop"><b>'+esc(t.kind)+', '+t.min+' min</b><span>spalone ok. '+t.kcal+' kcal</span></div><p class="hint" style="margin:0 0 8px">Cel dnia zostaje bez zmian: <b>'+S.kcal+' kcal</b>. Trening zapisuję tylko w historii.</p>'+
+      '<div class="prow2"><button class="btn" data-a="trainno">Usuń trening</button></div>';
   }else{
-    h+='<div class="wtop"><b>Trening dzisiaj?</b><span>doliczę kcal do celu dnia</span></div>'+
+    h+='<div class="wtop"><b>Trening dzisiaj?</b><span>zapiszę w historii, cel dnia się nie zmienia</span></div>'+
       '<div class="field"><label for="t-kind">Rodzaj</label><select id="t-kind">'+TKINDS.map(function(k){return '<option>'+k[0]+'</option>'}).join('')+'</select></div>'+
       '<div class="prow2"><input id="t-min" type="text" inputmode="numeric" autocomplete="off" placeholder="Czas w minutach, np. 45" aria-label="Czas treningu w minutach"><button class="btn" data-a="trainsave">Zapisz</button></div>';
   }
   return h+'</div>';
 }
-function autoCfgSave(){S.autoCfg={slots:ui.auto.slots.slice(),gap:ui.auto.gap,likes:ui.auto.likes,rep:ui.auto.rep||1};save()}
+function autoCfgSave(){S.autoCfg={slots:ui.auto.slots.slice(),gap:ui.auto.gap,likes:ui.auto.likes,rep:ui.auto.rep||1,m:MEALN()};save()}
+function autoSlotsNorm(){var ac=ACT();if(!S.autoCfg||S.autoCfg.m!==MEALN())ui.auto.slots=ac;else ui.auto.slots=(ui.auto.slots||[]).filter(function(x){return ac.indexOf(x)>=0});if(!ui.auto.slots.length)ui.auto.slots=ac}
 setTimeout(function(){try{if(S.meals&&S.mealsApplied!==S.meals){adaptPlan();S.mealsApplied=S.meals;save();render()}}catch(e){}},900);
-(function(){if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);var ac=ACT();ui.auto.slots=(ui.auto.slots||[]).filter(function(x){return ac.indexOf(x)>=0});if(!ui.auto.slots.length)ui.auto.slots=ac})();
+(function(){if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);autoSlotsNorm()})();
 function autoIsOn(){return S.autoOn!==false}
 function autoOnOpen(){
   if(!autoIsOn()||S.autoLast===TODAY||ui.sheet)return;
@@ -1549,6 +1620,15 @@ function askAdd(i){
   }
   ui.sheet=null;render();toast('Dodano do planu');
 }
+var MPRE=[['Zbalansowany',20,32],['Więcej białka',30,30],['Mało tłuszczu',25,25],['Mało węglowodanów',30,40]];
+function macroPref(){
+  var T=macroTargets(TODAY),k=S.kcal||1,pp=Math.round(T.b*400/k),fp=Math.round(T.t*900/k),cp=100-pp-fp;
+  return '<div class="pref"><h3>Makroskładniki</h3><p class="hint">Cel białka, tłuszczu i węglowodanów liczy się z Twojego celu kalorii. Auto-plan dobiera przepisy tak, żeby się do niego zbliżyć.</p>'+
+   '<div class="chips hs">'+MPRE.map(function(m){return '<button class="chip'+(pp===m[1]&&fp===m[2]?' sel':'')+'" data-a="macpre" data-p="'+m[1]+'" data-f="'+m[2]+'">'+m[0]+'</button>'}).join('')+'</div>'+
+   '<div class="prow2" style="margin-top:8px"><div class="field"><label for="mc-p">Białko %</label><input id="mc-p" type="text" inputmode="numeric" value="'+pp+'"></div><div class="field"><label for="mc-f">Tłuszcz %</label><input id="mc-f" type="text" inputmode="numeric" value="'+fp+'"></div></div>'+
+   '<p class="hint">Węglowodany: '+cp+'% · cel dnia: białko '+T.b+' g, tłuszcz '+T.t+' g, węglowodany '+T.w+' g.</p>'+
+   '<button class="btn primary" data-a="macapply">Zastosuj podział</button></div>';
+}
 function sProfile(){
   var s=ui.sheet;
   return '<div class="sh-top"><button class="icon soft" data-a="close" aria-label="Zamknij">'+I.x+'</button><h2>Mój profil</h2><span></span></div>'+
@@ -1558,6 +1638,7 @@ function sProfile(){
     '<button class="btn wide" data-a="survey">Oblicz mój cel kalorii (ankieta)</button>'+
     '<button class="btn wide" data-a="cheertest" style="margin-top:8px">Zobacz animację „plan dnia wykonany”</button>'+
     '<div class="field"><label for="s-kcal">Dzienny cel kalorii</label><input id="s-kcal" type="text" inputmode="numeric" value="'+S.kcal+'"><span class="hint">Wpisz nowy cel i kliknij Zastosuj. Gramatury i kalorie niezjedzonych posiłków od dziś przeliczą się automatycznie.</span><button class="btn primary" data-a="kcalapply" style="margin-top:8px">Zastosuj</button></div>'+
+    macroPref()+
     (s.rescale?'<div class="resc"><b>Zmieniłeś cel z '+s.rescale.from+' na '+s.rescale.to+' kcal.</b><p class="hint">Przeliczyć zaplanowane posiłki od dziś o '+(s.rescale.to>=s.rescale.from?'+':'')+Math.round((s.rescale.to/s.rescale.from-1)*100)+'%? Zmieni się gramatura, kalorie i lista zakupów. Zjedzone i pominięte zostają bez zmian.</p><div class="prow2"><button class="btn primary" data-a="rescale">Przelicz plan</button><button class="btn" data-a="rescaleno">Nie teraz</button></div></div>':'')+
     mealsBlock()+splitBlock(s)+peopleBlock()+prefBlock('alg','Alergie i nietolerancje','Przepisy z tymi składnikami są ukryte w bibliotece i podpowiedziach.')+prefBlock('dis','Nie lubię','Przepisy z tymi składnikami dostają czerwony znaczek.')+prefBlock('like','Lubię','Przepisy z tymi składnikami dostają zielony znaczek.')+'<datalist id="pf-dl">'+prefOptions()+'</datalist>';
 }
@@ -1767,7 +1848,7 @@ document.addEventListener('click',function(ev){
     case 'ordyes':applyOrd(false);break;
     case 'ordno':{if(ui.ord){S.ordSeen=ui.ord.ts;ui.ord=null;save();render()}break}
     case 'ordinfo':ui.ordInfo=null;render();break;
-    case 'propyes':{var pr=ui.prop;if(!pr)break;var oldk=S.kcal;S.kcal=Math.round(pr.kcal);S.propSeen=pr.ts;ui.prop=null;save();ui.sheet=oldk!==S.kcal?{t:'settings',rescale:{from:oldk,to:S.kcal}}:null;render();toast('Ustawiono cel: '+S.kcal+' kcal');break}
+    case 'propyes':{var pr=ui.prop;if(!pr)break;var oldk=S.kcal;S.kcal=Math.round(pr.kcal);S.propSeen=pr.ts;ui.prop=null;save();ui.sheet=oldk!==S.kcal?{t:'settings',rescale:{from:oldk,to:S.kcal}}:null;render();toast('Ustawiono cel: '+S.kcal+' kcal'+(fn0?', dopasowano posiłków: '+fn0:''));break}
     case 'propno':{if(ui.prop){S.propSeen=ui.prop.ts;ui.prop=null;save();render()}break}
     case 'propsend':{var pin=document.getElementById('pk-'+ds.id),pv=pin?Math.round(pnum(pin.value)):0;if(!(pv>=1000&&pv<=6000)){toast('Wpisz cel od 1000 do 6000 kcal');break}if(!SYNC.db||!SYNC.owner)break;SYNC.db.doc('proposals/'+ds.id).set({kcal:pv,ts:Date.now(),by:S.name||''}).then(function(){toast('Wysłano propozycję: '+pv+' kcal')},function(){toast('Nie udało się wysłać')});break}
     case 'shoppdf':shopPdf();break;
@@ -1778,10 +1859,14 @@ document.addEventListener('click',function(ev){
     case 'bkexp':backupExport();break;
     case 'autofit':S.autoFit=S.autoFit===false;save();renderSheet();break;
     case 'setmeals':setMeals(ds.v);save();renderSheet();render();toast('Posiłków dziennie: '+MEALN()+(ui.meals?' (usunięto '+ui.meals.rem+', dodano '+ui.meals.add+')':''));break;
+    case 'macpre':S.macro={pp:+ds.p,fp:+ds.f};save();renderSheet();render();toast('Ustawiono podział makroskładników');break;
+    case 'macapply':{var mp=Math.round(pnum(($('#mc-p')||{}).value)),mf=Math.round(pnum(($('#mc-f')||{}).value));if(!(mp>=10&&mp<=50&&mf>=15&&mf<=50&&mp+mf<=85)){toast('Białko 10–50%, tłuszcz 15–50%, razem do 85%');break}S.macro={pp:mp,fp:mf};save();renderSheet();render();toast('Zapisano podział makroskładników');break}
+    case 'trendapply':{var ti=trendInfo();if(ti&&ti.delta){S.kcal+=ti.delta;S.kcalSince=TODAY;var fnT=fitAll();save();render();toast('Nowy cel: '+S.kcal+' kcal'+(fnT?', dopasowano posiłków: '+fnT:''))}break}
+    case 'trendno':S.trendSnooze=addDays(TODAY,14);save();render();toast('Przypomnę za 2 tygodnie');break;
     case 'splitreset':S.split=null;save();render();toast('Przywrócono domyślny podział');break;
     case 'splitapply':{if(!S.split)S.split=defSplit();var cn2=0;for(var dd2 in S.plan){if(dd2<TODAY)continue;S.plan[dd2].forEach(function(e){if(e.st==='eaten'||e.st==='skip')return;var kk=fitK(e.rid,e.slot);if(S.autoFit===false){var r0=R(e.rid),sh0=splitSh(e.slot);kk=r0&&r0.kcal>0&&sh0>0?Math.max(0.3,Math.min(3,Math.round(S.kcal*sh0/r0.kcal*1000)/1000)):1}e.k=kk;cn2++})}save();render();toast('Dopasowano posiłków: '+cn2);break}
     case 'rescale':{var rs=ui.sheet&&ui.sheet.rescale;if(rs){var ratio=rs.to/rs.from,cn=0;for(var dd in S.plan){if(dd<TODAY)continue;S.plan[dd].forEach(function(e){if(e.st==='eaten'||e.st==='skip')return;e.k=Math.max(0.3,Math.min(3,Math.round((e.k||1)*ratio*1000)/1000));cn++});}save();ui.sheet.rescale=null;render();toast('Przeliczono posiłków: '+cn)}break}
-    case 'kcalapply':{var ki=document.getElementById('s-kcal'),kv=ki?Math.round(pnum(ki.value)):0;if(!(kv>=800&&kv<=8000)){toast('Wpisz cel od 800 do 8000 kcal');break}S.kcal=kv;var kn=fitAll();if(ui.sheet)ui.sheet.rescale=null;save();render();toast('Cel: '+kv+' kcal'+(kn?', dopasowano posiłków: '+kn:''));break}
+    case 'kcalapply':{var ki=document.getElementById('s-kcal'),kv=ki?Math.round(pnum(ki.value)):0;if(!(kv>=800&&kv<=8000)){toast('Wpisz cel od 800 do 8000 kcal');break}S.kcal=kv;S.kcalSince=TODAY;var kn=fitAll();if(ui.sheet)ui.sheet.rescale=null;save();render();toast('Cel: '+kv+' kcal'+(kn?', dopasowano posiłków: '+kn:''));break}
     case 'fitday':{var fn=fitDay(ui.date);save();render();toast(fn?'Dopasowano posiłków: '+fn:'Nie ma co dopasować');break}
     case 'fitall':{var fa=fitAll();save();render();toast(fa?'Dopasowano posiłków: '+fa:'Nie ma co dopasować');break}
     case 'rescaleno':ui.sheet.rescale=null;renderSheet();break;
@@ -1845,7 +1930,7 @@ document.addEventListener('click',function(ev){
     case 'svback':{svsync();var pb=ui.sheet.p,sb=svSteps(pb),ib=sb.indexOf(ui.sheet.step||0);ui.sheet.step=sb[Math.max(0,ib-1)];renderSheet();$('#sheet').scrollTop=0;break}
     case 'svrate':{svsync();var pr=ui.sheet.p,mx=pr.goal==='gain'?0.5:1,cr=+pr.rate||(pr.goal==='gain'?0.25:0.5);pr.rate=Math.max(0.25,Math.min(mx,Math.round((cr+0.25*(+ds.n))*100)/100));renderSheet();break}
     case 'svset':{var sp=ui.sheet.p;svsync();sp[ds.k]=ds.k==='sex'||ds.k==='goal'?ds.v:+ds.v;if(ds.k==='goal'){if(sp.goal==='keep')sp.rate=0;else if(!sp.rate)sp.rate=sp.goal==='gain'?0.25:0.5;else if(sp.goal==='gain'&&sp.rate>0.5)sp.rate=0.5}renderSheet();break}
-    case 'surveyok':{svsync();var rs0=survCalc(ui.sheet.p);if(!rs0)break;S.prof=Object.assign({},ui.sheet.p);S.surveyDone=true;var old0=S.kcal;S.kcal=rs0.target;setMeals(S.prof.meals);save();ui.sheet=old0!==S.kcal?{t:'settings',rescale:{from:old0,to:S.kcal}}:null;render();toast('Ustawiono cel: '+S.kcal+' kcal');break}
+    case 'surveyok':{svsync();var rs0=survCalc(ui.sheet.p);if(!rs0)break;S.prof=Object.assign({},ui.sheet.p);S.surveyDone=true;var old0=S.kcal;S.kcal=rs0.target;S.kcalSince=TODAY;S.macro={pp:rs0.pp,fp:rs0.fp};setMeals(S.prof.meals);var fn0=old0!==S.kcal?fitAll():0;save();ui.sheet=null;render();toast('Ustawiono cel: '+S.kcal+' kcal');break}
     case 'eatback':S.eatBack=+ds.v;save();renderSheet();render();break;
     case 'surveyskip':S.surveyDone=true;save();ui.sheet=null;render();break;
     case 'trainsave':{var tm=parseFloat(String(($('#t-min')||{}).value||'').replace(',','.'));if(!(tm>0&&tm<=600)){toast('Wpisz czas treningu w minutach');break}var tk=$('#t-kind').value,met=(TKINDS.filter(function(x){return x[0]===tk})[0]||[0,6])[1];S.train=S.train||{};S.train[ui.date]={kind:tk,min:Math.round(tm),kcal:Math.round((met-1)*userW()*tm/60/5)*5};save();render();toast('Zapisano trening');break}
@@ -1859,7 +1944,7 @@ document.addEventListener('click',function(ev){
       var fresh=[],kept=0;
       src.forEach(function(e){if(busy[e.slot]){kept++;return}var n={id:uid(),rid:e.rid,slot:e.slot,k:e.k||1};['sub','ov','fp','who'].forEach(function(f){if(e[f]!=null)n[f]=JSON.parse(JSON.stringify(e[f]))});fresh.push(n)});
       var gone=cur.length-fixed.length,skp=all.length-src.length;
-      S.plan[ui.date]=fixed.concat(fresh);save();render();
+      S.plan[ui.date]=fixed.concat(fresh);fitDay(ui.date);save();render();
       toast('Skopiowano z poprzedniego dnia: '+fresh.length+(skp?'. Pominięte tam posiłki nie trafiły do planu ('+skp+')':'')+(kept?'. Zjedzone tu zostają bez zmian ('+kept+')':''));break}
     case 'fridge':ui.sheet={t:'fridge'};renderSheet();$('#sheet').scrollTop=0;break;
     case 'fcat':ui.fcat=ds.f;renderSheet();break;
@@ -2005,7 +2090,7 @@ function buildDocs(){
   var d={},months={};
   for(var day in S.plan){var mo=day.slice(0,7);(months[mo]=months[mo]||{})[day]=S.plan[day]}
   Object.keys(months).forEach(function(mo){d['plan-'+mo]=months[mo]});
-  d.settings={bdShown:S.bdShown||null,scale:S.scale||null,meals:S.meals||null,mealsApplied:S.mealsApplied||null,kcal:S.kcal,water:S.water,split:S.split||null,autoFit:S.autoFit,autoBal:S.autoBal,people:S.people||[],dis:S.dis||[],like:S.like||[],alg:S.alg||[],roundShop:S.roundShop,roundStep:S.roundStep,roundRec:S.roundRec,checked:S.checked||{},pantry:S.pantry||[],shopFlat:!!S.shopFlat,fridge:S.fridge||[],autoOn:!!S.autoOn,autoDays:S.autoDays||7,autoCfg:S.autoCfg||null,prof:S.prof||null,train:S.train||{},eatBack:S.eatBack,surveyDone:!!S.surveyDone,name:S.name||'',propSeen:S.propSeen||0,coach:S.coach||null,ordSeen:S.ordSeen||0,wlog:S.wlog||{},weights:S.weights||{}};
+  d.settings={macro:S.macro||null,kcalSince:S.kcalSince||null,trendSnooze:S.trendSnooze||null,bdShown:S.bdShown||null,scale:S.scale||null,meals:S.meals||null,mealsApplied:S.mealsApplied||null,kcal:S.kcal,water:S.water,split:S.split||null,autoFit:S.autoFit,autoBal:S.autoBal,people:S.people||[],dis:S.dis||[],like:S.like||[],alg:S.alg||[],roundShop:S.roundShop,roundStep:S.roundStep,roundRec:S.roundRec,checked:S.checked||{},pantry:S.pantry||[],shopFlat:!!S.shopFlat,fridge:S.fridge||[],autoOn:!!S.autoOn,autoDays:S.autoDays||7,autoCfg:S.autoCfg||null,prof:S.prof||null,train:S.train||{},eatBack:S.eatBack,surveyDone:!!S.surveyDone,name:S.name||'',propSeen:S.propSeen||0,coach:S.coach||null,ordSeen:S.ordSeen||0,wlog:S.wlog||{},weights:S.weights||{}};
   var rm={};S.recipes.forEach(function(r){if(isZ(r)&&(r.fav||r.note||r.dessert!=null))rm[r.id]={fav:!!r.fav,note:r.note||'',ds:r.dessert==null?null:!!r.dessert}});d.rmeta=rm;
   var recs=[];S.recipes.forEach(function(r){if(!isZ(r)&&!(r.quick&&!quickUsed(r.id))){var c=Object.assign({},r);if(c.img&&c.img.length>150000)delete c.img;d['rec-'+r.id]=c;recs.push(r.id)}});
   d.meta={months:Object.keys(months),recs:recs};
@@ -2014,7 +2099,7 @@ function buildDocs(){
 function applyDocs(d,ts){
   var plan={};(d.meta.months||[]).forEach(function(mo){var m=d['plan-'+mo];if(m)for(var k in m)plan[k]=m[k]});
   S.plan=plan;
-  var st=d.settings||{};['bdShown','cheerDay','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null});
+  var st=d.settings||{};['macro','kcalSince','trendSnooze','bdShown','cheerDay','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null});try{if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);autoSlotsNorm()}catch(e){}
   var rm=d.rmeta||{};S.recipes.forEach(function(r){if(isZ(r)){var m=rm[r.id];r.fav=m?m.fav:false;if(m&&m.note)r.note=m.note;else delete r.note;if(m&&m.ds!=null)r.dessert=m.ds;else delete r.dessert}});
   var keep=S.recipes.filter(isZ);(d.meta.recs||[]).forEach(function(id){var c=d['rec-'+id];if(c)keep.push(c)});S.recipes=keep;
   for(var x in S.plan)S.plan[x]=S.plan[x].filter(function(e){return R(e.rid)});
