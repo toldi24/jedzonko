@@ -1838,9 +1838,16 @@ function autoOnOpen(){
   if(r&&r.n){ui.autoBanner={n:r.n,days:r.days};render()}
 }
 (function(){
-  function chk(){try{if(iso(new Date())!==TODAY){if(!ui.sheet)location.reload()}}catch(e){}}
+  function chk(){try{var n=iso(new Date());if(n===TODAY)return;var old=TODAY;TODAY=n;
+    if(ui.date===old||ui.date<n)ui.date=n;
+    ui.sFrom=n;ui.sTo=addDays(n,6);ui.auto.from=n;ui.auto.to=addDays(n,6);ui.dslide={};ui.rmConf=null;ui.pmenu=null;
+    try{pvClose()}catch(e){}
+    if(!ui.sheet){try{autoOnOpen()}catch(e){}}
+    render();try{bdCheck()}catch(e){}}catch(e){}}
   document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});
-  setInterval(function(){if(!document.hidden)chk()},60000);
+  window.addEventListener('pageshow',chk);window.addEventListener('focus',chk);window.addEventListener('online',chk);
+  document.addEventListener('touchstart',chk,{passive:true,once:false});
+  setInterval(chk,30000);
 })();
 function autoSettingsBlock(){
   var dl=[3,7,14];
