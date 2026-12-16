@@ -497,7 +497,9 @@ function strip(d){
   var m=monday(d);
   return '<div class="strip-sc" aria-label="Tydzień: przesuń palcem, żeby zmienić tydzień">'+stripWeek(addDays(m,-7),d)+stripWeek(m,d)+stripWeek(addDays(m,7),d)+'</div>';
 }
-function stripCenter(){var sc=document.querySelector('.strip-sc');if(sc&&sc.clientWidth)sc.scrollLeft=sc.clientWidth}
+function stripCenter(n){var sc=document.querySelector('.strip-sc');if(!sc)return;if(sc.clientWidth){if(Math.abs(sc.scrollLeft-sc.clientWidth)>1)sc.scrollLeft=sc.clientWidth}
+  else if((n||0)<30)requestAnimationFrame(function(){stripCenter((n||0)+1)})}
+function stripRecenter(){if(stripDrag)return;stripCenter();setTimeout(stripCenter,150);setTimeout(stripCenter,600)}
 var stripW=0,stripDrag=null,stripBlock=0;
 function stripStep(n){ui.date=addDays(ui.date,7*n);render()}
 document.addEventListener('wheel',function(ev){
@@ -1844,8 +1846,8 @@ function autoOnOpen(){
     try{pvClose()}catch(e){}
     if(!ui.sheet){try{autoOnOpen()}catch(e){}}
     render();try{bdCheck()}catch(e){}}catch(e){}}
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)chk()});
-  window.addEventListener('pageshow',chk);window.addEventListener('focus',chk);window.addEventListener('online',chk);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){chk();stripRecenter()}});
+  window.addEventListener('pageshow',function(){chk();stripRecenter()});window.addEventListener('focus',function(){chk();stripRecenter()});window.addEventListener('online',chk);window.addEventListener('resize',stripRecenter);window.addEventListener('orientationchange',stripRecenter);
   document.addEventListener('touchstart',chk,{passive:true,once:false});
   setInterval(chk,30000);
 })();
