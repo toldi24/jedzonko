@@ -1,0 +1,11 @@
+JEDZONKO - aktualizacja 16 (zdjecia przepisow)
+
+1. Rozpakuj ten plik ZIP.
+2. Wejdz na github.com/toldi24/jedzonko
+3. Kliknij "Add file" -> "Upload files".
+4. Przeciagnij do okna WSZYSTKO z rozpakowanego folderu:
+   pliki index.html, respo-przepisy.txt, thumbs.json ORAZ caly folder "thumbs".
+5. Poczekaj, az wszystkie pliki sie zaladuja (folder thumbs ma 29 plikow, ok. 15 MB).
+6. Kliknij zielony przycisk "Commit changes".
+7. Po 1-2 minutach otworz aplikacje z Ctrl+F5.
+   Na iPhonie: zamknij karte i otworz od nowa.
