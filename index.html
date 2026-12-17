@@ -433,7 +433,16 @@ function seed(){
 }
 var storageOK=true;
 function load(){try{var r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){storageOK=false;return null}}
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(storageOK){storageOK=false;toast('Nie można zapisać danych w tej przeglądarce')}}}
+var ZB=false,BOOT=false,ZFAIL=false;
+var ZPK={id:1,name:1,kcal:1,w:1,b:1,t:1,hue:1,cat:1,prep:1,total:1,ing:1,steps:1,src:1,img:1,imgSrc:1};
+function zTouched(r){
+  if(!/^z\d+$/.test(r.id||'')||r.src!=='Respo')return true;
+  for(var k in r)if(!ZPK[k])return true;
+  if(r.img&&r.imgSrc!=='respo')return true;
+  var g=r.ing||[];for(var i=0;i<g.length;i++)if(g[i].p!=null)return true;
+  return false;
+}
+function saveLocal(){var full=S.recipes;try{if(ZB)S.recipes=full.filter(zTouched);localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(storageOK){storageOK=false;toast('Nie można zapisać danych w tej przeglądarce')}}finally{S.recipes=full}}
 function save(){S.ts=Date.now();saveLocal();if(window.__syncSoon)window.__syncSoon();if(window.__coachSoon)window.__coachSoon()}
 var S=load()||seed();
 var TH={};
@@ -444,7 +453,8 @@ var ui={tab:'diary',date:TODAY,q:'',pq:'',shop:7,hideDis:false,onlyLike:false,sF
 (function(){var m={r1:'sniadanie',r2:'obiad',r3:'kolacja',r4:'przekaska',r5:'sniadanie',r6:'obiad'};S.recipes.forEach(function(r){if(!r.cat)r.cat=m[r.id]||'obiad'})})();
 
 /* ---------- pomocnicze ---------- */
-function R(id){return S.recipes.find(function(r){return r.id===id})}
+var RIX={},RIXA=null,RIXN=-1;
+function R(id){if(RIXA!==S.recipes||RIXN!==S.recipes.length){RIX={};S.recipes.forEach(function(r){RIX[r.id]=r});RIXA=S.recipes;RIXN=S.recipes.length}var r=RIX[id];return r&&r.id===id?r:undefined}
 function findE(id){for(var d in S.plan){var e=S.plan[d].find(function(x){return x.id===id});if(e)return {e:e,d:d}}return null}
 function val(e){var r=R(e.rid);if(!r)return null;var k=e.k||1;return {r:r,k:k,kcal:Math.round(r.kcal*k)+adjK(e,r,k),b:Math.round(r.b*k),t:Math.round(r.t*k),w:Math.round(r.w*k)}}
 function fitDay(d){
@@ -467,10 +477,10 @@ function plate(r,big){
 function rTime(r){return r&&(r.total||r.prep)||0}
 function sortChips(){
   var T=[[0,'Dowolny'],[15,'do 15 min'],[30,'do 30 min'],[60,'do 60 min']],O=[['az','A–Z'],['rate','Ocena'],['time','Czas'],['kcal','Kalorie'],['prot','Białko']];if(ui.sheet&&ui.sheet.t==='pick')O.push(['mac','Pod makra']);
-  var on=!!(ui.maxT||ui.qprot||ui.qkc),nact=(ui.maxT?1:0)+(ui.qprot?1:0)+(ui.qkc?1:0),fo=!!(ui.fold&&ui.fold.filt);
+  var on=!!(ui.maxT||ui.qprot||ui.qkc),nact=(ui.maxT?1:0)+(ui.qprot?1:0)+(ui.qkc?1:0)+(S.diet?1:0),fo=!!(ui.fold&&ui.fold.filt);
   var head='<button class="chip foldchip'+(nact?' sel':'')+'" data-a="fold" data-k="filt" aria-expanded="'+fo+'">Filtry i sortowanie'+(nact?' ('+nact+')':'')+' '+(fo?'▴':'▾')+'</button>';
   if(!fo)return '<div class="chips" style="margin-bottom:8px">'+head+(on?'<button class="chip" data-a="qfclear">Wyczyść filtry</button>':'')+'</div>';
-  return '<div class="chips" style="margin-bottom:8px">'+head+'</div><div class="chips hs" role="group" aria-label="Szybkie filtry">'+
+  return '<div class="chips" style="margin-bottom:8px">'+head+'</div>'+'<div class="chips hs" role="group" aria-label="Dieta"><span class="hint" style="align-self:center;margin-right:2px">Dieta:</span>'+DIETS.map(function(x){var on=(S.diet||'')===x[0];return '<button class="chip'+(on?' sel':'')+'" data-a="diet" data-d="'+x[0]+'" aria-pressed="'+on+'">'+(x[0]===''?'Wszystkie':x[1].replace(/ \(.*$/,''))+'</button>'}).join('')+'</div>'+'<div class="chips hs" role="group" aria-label="Szybkie filtry">'+
     [[10,'Do 10 min'],[15,'Do 15 min'],[30,'Do 30 min']].map(function(x){return '<button class="chip'+(ui.maxT===x[0]?' sel':'')+'" data-a="tmax" data-n="'+(ui.maxT===x[0]?0:x[0])+'" aria-pressed="'+(ui.maxT===x[0])+'">'+x[1]+'</button>'}).join('')+
     '<button class="chip'+(ui.qprot?' sel':'')+'" data-a="qf" data-k="qprot" aria-pressed="'+!!ui.qprot+'">Dużo białka (30 g+)</button>'+
     '<button class="chip'+(ui.qkc?' sel':'')+'" data-a="qf" data-k="qkc" aria-pressed="'+!!ui.qkc+'">Do 500 kcal</button>'+
@@ -718,7 +728,7 @@ function slotKind(sl){if(sl===1)return 'sniadanie';if(sl===lastSlot())return 'de
 function slotPc(sl){return SLOTCAT[sl]||'all'}
 function kindOk(r,sl){var k=slotKind(sl);if(r.quick)return true;if(k==='sniadanie')return r.cat==='sniadanie';if(k==='deser')return r.cat==='przekaska';return true}
 function recMatch(r,sel){if(r.quick||isAlg(r))return false;if(ui.hideDis&&pm(r,'dis').length)return false;if(ui.onlyLike&&!pm(r,'like').length)return false;if(sel==='all')return true;if(sel==='fav')return !!r.fav;if(sel==='deser')return isDessert(r);return r.cat===sel}
-function algNote(){if(!(S.alg||[]).length)return '';var n=S.recipes.filter(function(r){return !r.quick&&isAlg(r)}).length;return n?'<p class="hint" style="margin:4px 0">Ukryto '+n+' przepisów z Twoimi alergenami.</p>':''}
+function algNote(){if(!(S.alg||[]).length&&!S.diet)return '';var n=S.recipes.filter(function(r){return !r.quick&&isAlg(r)}).length;return n?'<p class="hint" style="margin:4px 0">Ukryto '+n+' przepisów (alergeny'+(S.diet?' i dieta':'')+').</p>':''}
 function catChips(sel,act){
   var all=[['all','Wszystkie']].concat(RC).concat([['deser','Desery'],['fav','Ulubione']]);
   return '<div class="chips hs" role="group" aria-label="Kategoria">'+all.map(function(c){
@@ -734,12 +744,14 @@ function macTag(r){
   var fo=fp>tf+4,po=pp<tp-6;
   return '<span class="rm" style="display:block;margin-top:2px">Białko '+pp+'%'+(po?' <b style="color:var(--warn)">(mało)</b>':'')+' · Tłuszcz '+fp+'%'+(fo?' <b style="color:var(--warn)">(dużo)</b>':'')+'</span>';
 }
+var NCA={},CNA={};
+function ncache(r){var c=NCA[r.id];if(!c||c.n0!==r.name||c.il!==(r.ing||[]).length){c=NCA[r.id]={n0:r.name,il:(r.ing||[]).length,nm:nrm(r.name),ing:(r.ing||[]).map(function(g){return nrm(g.n)})}}return c}
 function recList(q,act){
   var words=nrm(q).split(/\s+/).filter(Boolean),sel=act==='open-r'?ui.rcat:ui.pcat,hit={};
   var list=S.recipes.filter(function(r){var t=rTime(r);
     if(!recMatch(r,sel)||(ui.maxT&&!(t>0&&t<=ui.maxT))||(ui.qprot&&!(r.b>=30))||(ui.qkc&&!(r.kcal>0&&r.kcal<=500)))return false;
     if(!words.length)return true;
-    var nm=nrm(r.name),cn=nrm(catName(r.cat)),ing=(r.ing||[]).map(function(g){return nrm(g.n)});
+    var nc=ncache(r),nm=nc.nm,cn=CNA[r.cat]||(CNA[r.cat]=nrm(catName(r.cat))),ing=nc.ing;
     var inName=words.every(function(w){return nm.indexOf(w)>=0||cn.indexOf(w)>=0})&&words.some(function(w){return nm.indexOf(w)>=0})||words.every(function(w){return cn.indexOf(w)>=0});
     if(inName){hit[r.id]=0;return true}
     var ok=words.every(function(w){return nm.indexOf(w)>=0||cn.indexOf(w)>=0||ing.some(function(x){return x.indexOf(w)>=0})});
@@ -755,10 +767,13 @@ function recList(q,act){
     return d||a.name.localeCompare(b.name,'pl')});
   if(!list.length)return '<div class="empty"><span>Nic nie znaleziono'+(words.length?' dla „'+esc(String(q).trim())+'”. Spróbuj krótszego słowa lub zdejmij filtry.':ui.maxT||ui.qprot||ui.qkc?'. Zdejmij filtry (część przepisów nie ma wpisanego czasu).':' w tej kategorii.')+'</span></div>';
   var cnt='<p class="hint" style="margin:4px 2px 8px">Znaleziono: '+list.length+(words.length?' (najpierw trafienia w nazwie)':'')+'</p>';
-  return cnt+list.map(function(r){
+  var sig=[q,sel,ui.maxT,ui.qprot,ui.qkc,ui.rsort,ui.hideDis,ui.onlyLike,act,S.diet||''].join('|');ui.rl=ui.rl||{};
+  if(ui.rl[act+'s']!==sig){ui.rl[act+'s']=sig;ui.rl[act]=60}
+  var lim=ui.rl[act]||60,more=list.length>lim?'<button class="btn wide" data-a="rmore" data-l="'+act+'" style="margin:8px 0">Pokaż więcej ('+(list.length-lim)+' pozostało)</button>':'';
+  return cnt+list.slice(0,lim).map(function(r){
     var row='<button class="rrow" data-a="'+act+'" data-r="'+r.id+'">'+plate(r)+'<span><span class="rn">'+esc(r.name)+(r.ex?'<span class="tag">przykład</span>':'')+(r.rate?'<span class="tag" style="color:#b07d00">★'+r.rate+'</span>':'')+'</span><br><span class="rm">'+(hit[r.id]===1?'ze składnikiem: '+esc(words.map(function(w){var g=(r.ing||[]).find(function(g){return nrm(g.n).indexOf(w)>=0});return g?g.n:w}).filter(function(x,i,a){return a.indexOf(x)===i}).join(', '))+' · ':'')+(sel==='all'||sel==='fav'?catName(r.cat)+' · ':'')+r.kcal+' kcal · B: '+r.b+' g · T: '+r.t+' g · W: '+r.w+' g</span>'+macTag(r)+timeTag(r)+prefBadges(r)+'</span></button>';
     return '<div class="rwrap">'+row+'<button class="lupa" data-a="pvopen" data-r="'+esc(r.id)+'" data-p="'+act+'" aria-label="Podgląd przepisu: '+esc(r.name)+'">'+I.search+'</button>'+(act==='open-r'?'<button class="lupa" data-a="rswap" data-r="'+esc(r.id)+'" aria-label="Wymień posiłek w planie na: '+esc(r.name)+'">'+I.swap+'</button>':'')+'</div>';
-  }).join('');
+  }).join('')+more;
 }
 function vRecipes(){
   var hasEx=S.recipes.some(function(r){return r.ex});
@@ -1068,9 +1083,64 @@ NUT["Tofu naturalne"]=[120,'sermiekki'];NUT["Tofu wędzone"]=[160,'serzolty'];NU
 NUT["Jajko kurze całe"]=[143,'jajka'];NUT["Awokado"]=[160,'awokado'];
 var GENERIC=['kurczak','indyk','wołowina','wieprzowina','ryba','jajko','ser','jogurt','mleko','śmietan','masło','orzech','migdał','sezam','soja','gluten','pszenn','makaron','ryż','kasza','pieczarki','grzyby','cebula','czosnek','papryka','pomidor','ogórek','szpinak','brokuł','awokado','banan','boczek','kiełbas','szynka','majonez','miód'];
 function tre(t){return new RegExp('(^|[^a-ząćęłńóśźż0-9])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}
-function pm(r,k){var l=S[k]||[],o=[],au=(k==='dis'||k==='alg');l.forEach(function(t){if(r.ing&&r.ing.some(function(g){return tre(t).test(g.n)&&!(au&&autoSub(g))}))o.push(t)});return o}
-function ingHas(g,k){return (S[k]||[]).some(function(t){return tre(t).test(g.n)})}
-function isAlg(r){return pm(r,'alg').length>0}
+function pstem(t){t=t.toLowerCase().trim();if(t.indexOf(' ')>0||t.length<4)return t;if(t.length>=6&&/ek$/.test(t))return t.slice(0,-2)+'k';var s=t.replace(/[aeiouyąę]{1,2}$/,'');return s.length>=3?s:t}
+var PAL={
+  gluten:[/pszen|żyt|jęczmie|orkisz|makaron|chleb|bułk|bułeczk|tortill|kuskus|seitan|bagiet|grahamk|(^|\s)pita|herbatnik|panierk|chałk|ciasto francuskie|ciasto na pizz|(^|\s)mąk[aięą]|płatki owsiane/i,/ryżow|ciecierzyc|soczewic|gryczan|kukurydzian|bezgluten|jaglan|migdałow|ziemniaczan|kokosow|owsiana$/i],
+  laktoza:[/mlek|mleczk|jogurt|(^|\s)ser($|\s|e[kmc]|k[aiu])|śmietan|masł|maślank|kefir|skyr|twar|ricott|mozzarell|feta|parmezan|cheddar|lody|kajmak|mascarpone|gouda|camembert|halloumi|grana|burrat|kwark|kvarg|bita |serwatk/i,/roślin|kokos|sojow|migdałow|owsian|ryżow|wegańsk|orzech|bez laktoz/i],
+  orzechy:[/orzech|orzeszk|migdał|nerkowc|pistacj|laskow|pekan|makadami/i,null]
+};
+PAL.ryba=PAL.ryby=[/ryb|dorsz|łosoś|losos|tuńczyk|tunczyk|śledź|sledz|makrel|pstrąg|halibut|sandacz|mintaj|sardyn|anchois|morszczuk|karp|tilapi|szprot|sum |okoń|panga/i,null];
+PAL.wieprzowina=PAL.wieprzowe=[/wieprzow|schab|karków|boczek|szynk|żeberk|łopatk|golon|kiełbas|bekon|słonin/i,null];
+PAL.wołowina=PAL.wolowina=[/wołow|wolow|antrykot|rostbef|policzki wołowe|befsztyk/i,null];
+PAL['drób']=PAL.drob=[/kurczak|kurcz|indyk|kacz|drób|gęś/i,null];
+PAL['mięso']=PAL.mieso=[/wieprzow|schab|karków|boczek|szynk|żeberk|wołow|antrykot|rostbef|kurczak|indyk|kacz|drób|baranin|jagnię|kiełbas|bekon|salami|mięso|mięs/i,null];
+PAL.grzyby=PAL.grzyb=[/grzyb|pieczark|borowik|kurk|podgrzyb|boczniak|shiitake|portobello|opieńk/i,null];
+PAL['nabiał']=PAL['nabial']=PAL.laktoza;PAL.orzech=PAL.orzeszki=PAL['orzechy ziemne']=PAL.orzechy;
+var RX_PROC=/z puszki|w puszce|puszk|konserw|suszon|passat|koncentrat|przecier|sos|puree|mrożon|smażon|pieczon|gotowan|marynowan|kiszon|dżem|pasta|krem|zupa|sok|ketchup|musztard|proszek|granulowan|w occie|w zalewie|w oleju|kandyzowan|liofiliz/i;
+function tmatch(t,name){var tl=String(t).toLowerCase().trim();
+  if(/(^|\s)surow\w*/.test(tl)){var base=tl.replace(/(^|\s)surow\w*/g,' ').replace(/\s+/g,' ').trim();if(!base)return false;return !RX_PROC.test(name)&&(tre(base).test(name)||tre(pstem(base)).test(name))}
+  var al=PAL[tl];if(al)return al[0].test(name)&&!(al[1]&&al[1].test(name));return tre(t).test(name)||tre(pstem(t)).test(name)}
+function rawBases(){return (S.dis||[]).map(function(t){var tl=String(t).toLowerCase().trim();return /(^|\s)surow\w*/.test(tl)?tl.replace(/(^|\s)surow\w*/g,' ').replace(/\s+/g,' ').trim():''}).filter(Boolean)}
+function pm(r,k){var l=S[k]||[],o=[],au=(k==='dis'||k==='alg');l.forEach(function(t){if(r.ing&&r.ing.some(function(g){return tmatch(t,g.n)&&!(au&&autoSub(g))}))o.push(t)});
+  /* „nie lubię surowego X” = przetworzone X (z puszki, passata, koncentrat…) jest akceptowane i lekko faworyzowane */
+  if(k==='like'&&r.ing)rawBases().forEach(function(b){if(r.ing.some(function(g){return RX_PROC.test(g.n)&&(tre(b).test(g.n)||tre(pstem(b)).test(g.n))}))o.push(b+' (przetworzone)')});
+  return o}
+function ingHas(g,k){return (S[k]||[]).some(function(t){return tmatch(t,g.n)})}
+var DIETS=[['','Bez diety'],['wege','Wegetariańska'],['vegan','Wegańska'],['pesco','Pescowegetariańska (ryby tak, mięso nie)'],['keto','Keto'],['lowcarb','Low-carb'],['proteinhi','Wysokobiałkowa'],['gluten','Bez glutenu'],['laktoza','Bez laktozy']];
+var DMAC={keto:[25,65],lowcarb:[30,40],proteinhi:[35,30]};
+var PLANTN=/roślin|kokos|sojow|migdał|owsian|ryżow|orzechow|kakao|wegańsk|sezam|shea|ziemn|tofu/i;
+var RX_MEAT=/kurczak|kurcz|indyk|kacz|drób|gęś|wieprzow|schab|karków|boczek|szynk|żeberk|łopatk|golon|kiełbas|bekon|słonin|wołow|antrykot|rostbef|baranin|jagnię|salami|mięs|mięso|parówk|pasztet|kabanos|cielęc|królik|wędlin|polędwic|chorizo|prosciutto/i;
+var RX_FISH=/ryb|dorsz|łosoś|losos|tuńczyk|tunczyk|śledź|sledz|makrel|pstrąg|halibut|sandacz|mintaj|sardyn|anchois|morszczuk|karp|tilapi|szprot|okoń|panga|krewet|małż|kalmar|ośmiornic|krab|surimi|owoce morza|przegrzebk|ostryg|filet z (białej )?ryb/i;
+var RX_DAIRY=/mlek|mleczk|jogurt|(^|\s)ser(\s|$)|serek|serki|śmietan|masł|maślank|kefir|skyr|twar|ricott|mozzarell|feta|parmezan|cheddar|gouda|mascarpone|camembert|halloumi|lody|kajmak|serwatk|kazein|kwark|burrat|grana|bita |odżywka białkowa/i;
+var RX_ANIM=/jaj|jajk|jajecz|majonez|miód|żelatyn|galaretk|bulion (z )?(kurczak|wołow)/i;
+var DCACHE={},DSIG='';
+function dietOk(r){
+  var d=S.diet;if(!d)return true;
+  if(DSIG!==d){DSIG=d;DCACHE={}}
+  var key=r.id+':'+(r.ing?r.ing.length:0)+':'+r.kcal,c=DCACHE[key];if(c!==undefined)return c;
+  var ing=r.ing||[],ok=true,k=r.kcal||0;
+  function any(rx,plantEx){return ing.some(function(g){var n=g.n||'';return rx.test(n)&&!(plantEx&&PLANTN.test(n))})}
+  if(d==='wege')ok=!any(RX_MEAT)&&!any(RX_FISH)&&!/żelatyn/i.test(ing.map(function(g){return g.n}).join(' '));
+  else if(d==='pesco')ok=!any(RX_MEAT);
+  else if(d==='vegan')ok=!any(RX_MEAT)&&!any(RX_FISH)&&!any(RX_DAIRY,true)&&!any(RX_ANIM);
+  else if(d==='keto')ok=k>0&&(r.w||0)*4/k<=0.105;
+  else if(d==='lowcarb')ok=k>0&&(r.w||0)*4/k<=0.26;
+  else if(d==='proteinhi')ok=k>0&&(r.b||0)*4/k>=0.30;
+  else if(d==='gluten')ok=!ing.some(function(g){return tmatch('gluten',g.n)});
+  else if(d==='laktoza')ok=!ing.some(function(g){return tmatch('laktoza',g.n)});
+  DCACHE[key]=ok;return ok;
+}
+function isAlg(r){return pm(r,'alg').length>0||!dietOk(r)}
+function dietCount(){var n=0,t=0;S.recipes.forEach(function(r){if(r.quick)return;t++;if(!isAlg(r))n++});return {n:n,t:t}}
+function dietBlock(){
+  var d=S.diet||'',cc=dietCount(),low=d&&cc.n<250;
+  var cat={};S.recipes.forEach(function(r){if(!r.quick&&!isAlg(r)&&r.kcal>0)cat[r.cat]=(cat[r.cat]||0)+1});
+  var per=['sniadanie','obiad','kolacja','przekaska'].map(function(c){return catName(c)+': '+(cat[c]||0)}).join(' · ');
+  return '<div class="pref"><h3>Dieta</h3><p class="hint">Wybierz styl odżywiania. Biblioteka i plan automatyczny pokażą tylko pasujące przepisy. Alergie i „Nie lubię” działają dodatkowo.</p>'+
+   '<div class="chips hs">'+DIETS.map(function(x){return '<button class="chip'+(d===x[0]?' sel':'')+'" data-a="diet" data-d="'+x[0]+'" aria-pressed="'+(d===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>'+
+   (d?'<p class="hint" style="margin-top:8px">Pasuje '+cc.n+' z '+cc.t+' przepisów ('+per+').'+(DMAC[d]?' Ustawiłem też podział makroskładników pod tę dietę (zmienisz go niżej).':'')+'</p>':'')+
+   (low?'<p class="hint" style="color:var(--bad,#b3261e)">Pasujących przepisów jest niewiele, więc plan będzie się często powtarzał. Możesz dodać własne przepisy w zakładce Biblioteka.</p>':'')+'</div>';
+}
 function prefBadges(r){
   var a=pm(r,'alg'),d=pm(r,'dis'),l=pm(r,'like'),h='';
   if(a.length)h+='<span class="pb alg">Alergen: '+esc(a.join(', '))+'</span>';
@@ -1578,7 +1648,7 @@ function prefBlock(k,title,desc){
   var l=S[k]||[];
   return '<div class="pref"><h3>'+title+'</h3><p class="hint">'+desc+'</p>'+
     '<div class="pchips">'+(l.length?l.map(function(t){
-      var re0=tre(k==='fridge'?fstem(t):t),n=S.recipes.filter(function(r){return r.ing.some(function(g){return re0.test(g.n)})}).length;
+      var re0=tre(k==='fridge'?fstem(t):t),n=S.recipes.filter(function(r){return r.ing.some(function(g){return k==='fridge'?re0.test(g.n):tmatch(t,g.n)})}).length;
       return '<span class="pchip '+k+'">'+esc(t)+' <i>'+n+'</i><button data-a="pfdel" data-k="'+k+'" data-t="'+esc(t)+'" aria-label="Usuń '+esc(t)+'">×</button></span>';
     }).join(''):'<span class="hint">Nic nie dodano.</span>')+'</div>'+
     '<div class="prow2"><input id="pf-'+k+'" list="pf-dl" placeholder="Wpisz produkty, np. jajka, ser, pomidor" autocomplete="off" aria-label="'+title+'"><button class="btn" data-a="pfadd" data-k="'+k+'">Dodaj</button></div></div>';
@@ -1627,10 +1697,14 @@ function sFridge(){
 }
 function autoCands(slot){
   var cat=SLOTCAT[slot],sh=splitSh(slot);
-  var base=S.recipes.filter(function(r){
-    if(r.quick||r.cat!==cat||!(r.kcal>0)||isAlg(r)||pm(r,'dis').length)return false;
-    return true;
-  });
+  var okR=function(r){return !r.quick&&r.kcal>0&&!isAlg(r)&&!pm(r,'dis').length};
+  var base=S.recipes.filter(function(r){return r.cat===cat&&okR(r)});
+  /* wąska dieta (np. keto): gdy w danej porze jest mało przepisów, dobieram pokrewne pory, żeby plan się nie powtarzał */
+  if(S.diet&&base.length<25){
+    var kin={obiad:['kolacja'],kolacja:['obiad'],sniadanie:['przekaska','kolacja'],przekaska:['sniadanie']}[cat]||[];
+    var more=S.recipes.filter(function(r){return kin.indexOf(r.cat)>=0&&okR(r)});
+    base=base.concat(more);
+  }
   var kd=slotKind(slot),pf=null;
   if(kd==='deser')pf=function(r){return isDessert(r)};else if(slot===4&&MEALN()===5)pf=function(r){return !isDessert(r)};
   if(pf){var f2=base.filter(pf);if(f2.length)base=f2}
@@ -1684,7 +1758,7 @@ function autoRun(){
         usedT[c.r.id]=1;ms.b+=c.r.b*kk;ms.t+=c.r.t*kk;ms.w+=c.r.w*kk;combo.push({sl:sl,c:c,k:kk});
       });
       var eb=(ms.b-T.b)/T.b,et=(ms.t-T.t)/T.t,ew=(ms.w-T.w)/T.w;
-      var sc=Math.abs(eb)*(eb<0?1.3:0.8)+Math.abs(et)*(et>0?1.6:0.6)+Math.abs(ew)*0.5;
+      var sc=Math.abs(eb)*(eb<0?1.3:0.8)+Math.abs(et)*(et>0?1.6:0.6)+Math.abs(ew)*(S.diet==='keto'?3:0.5);
       if(!best||sc<best.sc)best={sc:sc,combo:combo};
     }
     if(best)best.combo.forEach(function(x){
@@ -1833,6 +1907,7 @@ setTimeout(function(){try{if(S.meals&&S.mealsApplied!==S.meals){adaptPlan();S.me
 (function(){if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);autoSlotsNorm()})();
 function autoIsOn(){return S.autoOn!==false}
 function autoOnOpen(){
+  if(!BOOT){setTimeout(autoOnOpen,800);return}
   if(!autoIsOn()||S.autoLast===TODAY||ui.sheet)return;
   var rp0=ui.auto.rep,sl0=ui.auto.slots;ui.auto.rep=1;ui.auto.slots=ACT();
   ui.auto.from=TODAY;ui.auto.to=addDays(TODAY,Math.max(1,S.autoDays||7)-1);
@@ -1943,7 +2018,7 @@ function sProfile(){
     '<div class="field"><label for="s-kcal">Dzienny cel kalorii</label><input id="s-kcal" type="text" inputmode="numeric" value="'+(s.kcalW?s.kcalW.kv:S.kcal)+'"><span class="hint">Wpisz nowy cel i kliknij Zastosuj. Gramatury i kalorie niezjedzonych posiłków od dziś przeliczą się automatycznie.</span>'+(s.kcalW?'<div class="resc" role="alert"><b>Uwaga przy celu '+s.kcalW.kv+' kcal</b>'+s.kcalW.m.map(function(x){return '<p class="hint">'+esc(x)+'</p>'}).join('')+'<div class="prow2"><button class="btn primary" data-a="kcalok" data-n="'+s.kcalW.kv+'">Rozumiem, ustawiam</button><button class="btn" data-a="kcalno">Anuluj</button></div></div>':'')+(protHint(S.kcal)?'<span class="hint" style="color:var(--warn)">'+esc(protHint(S.kcal))+'</span>':'')+'<button class="btn primary" data-a="kcalapply" style="margin-top:8px">Zastosuj</button></div>'+
     macroPref()+
     (s.rescale?'<div class="resc"><b>Zmieniłeś cel z '+s.rescale.from+' na '+s.rescale.to+' kcal.</b><p class="hint">Przeliczyć zaplanowane posiłki od dziś o '+(s.rescale.to>=s.rescale.from?'+':'')+Math.round((s.rescale.to/s.rescale.from-1)*100)+'%? Zmieni się gramatura, kalorie i lista zakupów. Zjedzone i pominięte zostają bez zmian.</p><div class="prow2"><button class="btn primary" data-a="rescale">Przelicz plan</button><button class="btn" data-a="rescaleno">Nie teraz</button></div></div>':'')+
-    mealsBlock()+splitBlock(s)+peopleBlock()+prefBlock('alg','Alergie i nietolerancje','Wpisz produkt, np. ser, jogurt, makaron. Jeśli da się go bezpiecznie zastąpić, podmienię składnik w przepisie. Gdy nie ma pewnego zamiennika, przepis jest ukryty.')+subSwitch('subAlg','Zamieniaj składniki, na które mam alergię','Zamienniki dobieram tylko z krótkiej, bezpiecznej listy. Zawsze sprawdzaj etykiety.')+prefBlock('dis','Nie lubię','Wpisz produkt, np. pieczarki. Zamienię go na podobny w przepisach, a gdy się nie da, przepis dostaje czerwony znaczek.')+subSwitch('subDis','Zamieniaj składniki, których nie lubię','Dzięki temu korzystasz z całej bazy przepisów.')+prefBlock('like','Lubię','Przepisy z tymi składnikami dostają zielony znaczek.')+'<datalist id="pf-dl">'+prefOptions()+'</datalist>';
+    mealsBlock()+splitBlock(s)+peopleBlock()+dietBlock()+prefBlock('alg','Alergie i nietolerancje','Wpisz produkt, np. ser, jogurt, makaron. Jeśli da się go bezpiecznie zastąpić, podmienię składnik w przepisie. Gdy nie ma pewnego zamiennika, przepis jest ukryty.')+subSwitch('subAlg','Zamieniaj składniki, na które mam alergię','Zamienniki dobieram tylko z krótkiej, bezpiecznej listy. Zawsze sprawdzaj etykiety.')+prefBlock('dis','Nie lubię','Wpisz produkt, np. pieczarki. Zamienię go na podobny w przepisach, a gdy się nie da, przepis dostaje czerwony znaczek. Tylko w surowej postaci? Wpisz np. „surowy pomidor”, a pomidory z puszki, passata i koncentrat zostaną.')+subSwitch('subDis','Zamieniaj składniki, których nie lubię','Dzięki temu korzystasz z całej bazy przepisów.')+prefBlock('like','Lubię','Przepisy z tymi składnikami dostają zielony znaczek.')+'<datalist id="pf-dl">'+prefOptions()+'</datalist>';
 }
 function sSettings(){
   var s=ui.sheet,th='<div class="field"><label>Motyw</label><div class="chips" role="group" aria-label="Motyw">'+[['auto','Automatyczny'],['light','Jasny'],['dark','Ciemny']].map(function(x){return '<button class="chip'+((S.theme||'auto')===x[0]?' sel':'')+'" data-a="theme" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><span class="hint">Automatyczny dopasowuje się do ustawień telefonu.</span></div>'+
@@ -2021,6 +2096,7 @@ function renderSheet(){
   el.scrollTop=top;
 }
 function renderMain(){
+  if(!BOOT)return;
   var v={diary:vDiary,plan:vPlan,recipes:vRecipes,shop:vShop,coach:vCoach}[ui.tab]();
   $('#app').innerHTML=v;carInit();
   var inSet=!!(ui.sheet&&ui.sheet.t==='settings'),curT=inSet?'':ui.tab;
@@ -2213,6 +2289,10 @@ document.addEventListener('click',function(ev){
     case 'bkexp':backupExport();break;
     case 'autofit':S.autoFit=S.autoFit===false;save();renderSheet();break;
     case 'setmeals':setMeals(ds.v);save();renderSheet();render();toast('Posiłków dziennie: '+MEALN()+(ui.meals?' (usunięto '+ui.meals.rem+', dodano '+ui.meals.add+')':''));break;
+    case 'diet':{var nd=ds.d||'';S.diet=nd||null;
+      if(DMAC[nd]){if(!S.macroBak)S.macroBak={m:S.macro||null};S.macro={pp:DMAC[nd][0],fp:DMAC[nd][1]}}
+      else if(S.macroBak){S.macro=S.macroBak.m;delete S.macroBak}
+      save();renderSheet();render();toast(nd?'Ustawiono dietę':'Wyłączono dietę');break}
     case 'macpre':S.macro={pp:+ds.p,fp:+ds.f};save();renderSheet();render();toast('Ustawiono podział makroskładników');break;
     case 'macapply':{var mp=Math.round(pnum(($('#mc-p')||{}).value)),mf=Math.round(pnum(($('#mc-f')||{}).value));if(!(mp>=10&&mp<=50&&mf>=15&&mf<=50&&mp+mf<=85)){toast('Białko 10–50%, tłuszcz 15–50%, razem do 85%');break}S.macro={pp:mp,fp:mf};save();renderSheet();render();toast('Zapisano podział makroskładników');break}
     case 'trendapply':{var ti=trendInfo();if(ti&&ti.delta){S.kcal+=ti.delta;S.kcalSince=TODAY;var fnT=fitAll();save();render();toast('Nowy cel: '+S.kcal+' kcal'+(fnT?', dopasowano posiłków: '+fnT:''))}break}
@@ -2244,9 +2324,10 @@ document.addEventListener('click',function(ev){
     case 'save-r':saveRecipe();break;
     case 'del-r':
       if(!ui.sheet.confirm){ui.sheet.confirm=true;renderSheet();break}
-      var id=ui.sheet.rid;S.recipes=S.recipes.filter(function(r){return r.id!==id});
+      var id=ui.sheet.rid;if(/^z\d+$/.test(id)){S.zdel=(S.zdel||[]).concat([id])}S.recipes=S.recipes.filter(function(r){return r.id!==id});
       for(var d in S.plan)S.plan[d]=S.plan[d].filter(function(e){return e.rid!==id});
       save();ui.sheet=null;render();toast('Przepis usunięty');break;
+    case 'rmore':{var ra=ds.l;ui.rl=ui.rl||{};ui.rl[ra]=(ui.rl[ra]||60)+60;var rid2={'open-r':['#rlist',ui.q],'pick':['#plist',ui.pq],'cpick':['#clist',ui.cq||'']}[ra];if(rid2){var rel=$(rid2[0]);if(rel)rel.innerHTML=recList(rid2[1],ra)}break}
     case 'tgl':ui[ds.k]=!ui[ds.k];render();break;
     case 'pfadd':{var iv=$('#pf-'+ds.k),tvs=(iv&&iv.value||'').toLowerCase().split(/\s*(?:[,;\n+]|\si\s|\soraz\s)\s*/).map(function(x){return x.trim()}).filter(Boolean),pch=false;tvs.forEach(function(tv){S[ds.k]=S[ds.k]||[];if(S[ds.k].indexOf(tv)<0){S[ds.k].push(tv);pch=true}});if(pch)save();render();break}
     case 'subtgl':S[ds.k]=S[ds.k]===false;save();render();break;
@@ -2414,24 +2495,39 @@ function parseRespo(txt){
   });
   return out;
 }
+var LIBVER='respo-10',LIBKEY='lib-respo-10';
 function mergeImport(list){
-  var have={},added=0;S.recipes.forEach(function(r){have[r.id]=1});
-  if(S.imp!=='respo-1'&&S.imp!=='respo-2'&&S.imp!=='respo-3'&&S.imp!=='respo-4'&&S.imp!=='respo-5'&&S.imp!=='respo-6'&&S.imp!=='respo-7'){
+  var added=0;
+  if(['respo-1','respo-2','respo-3','respo-4','respo-5','respo-6','respo-7','respo-8','respo-9','respo-10'].indexOf(S.imp)<0){
     var map={r1:'z75214',r2:'z1192',r3:'z2279',r4:'z397',r5:'z27647',r6:'z2871'},ex={};
     S.recipes.forEach(function(r){if(r.ex||r.id==='r2')ex[r.id]=1});
     S.recipes=S.recipes.filter(function(r){return !ex[r.id]});
     for(var d in S.plan)S.plan[d].forEach(function(e){if(ex[e.rid]&&map[e.rid])e.rid=map[e.rid]});
   }
-  list.forEach(function(r){if(!have[r.id]){S.recipes.push(r);added++}});
+  var touched={},keepR=[],del={};
+  S.recipes.forEach(function(r){if(zTouched(r)){keepR.push(r);touched[r.id]=1}});
+  (S.zdel||[]).forEach(function(id){del[id]=1});
+  var have={};S.recipes.forEach(function(r){have[r.id]=1});
+  list.forEach(function(r){if(!have[r.id]&&!touched[r.id])added++});
+  S.recipes=list.filter(function(r){return !touched[r.id]&&!del[r.id]}).concat(keepR);
   for(var d2 in S.plan)S.plan[d2]=S.plan[d2].filter(function(e){return R(e.rid)});
-  S.imp='respo-7';applyThumbs();saveLocal();return added;
+  S.imp=LIBVER;ZB=true;applyThumbs();saveLocal();return added;
+}
+function idbOpen(){return new Promise(function(res){try{var q=indexedDB.open('jedzonko',1);q.onupgradeneeded=function(){q.result.createObjectStore('kv')};q.onerror=function(){res(null)};q.onsuccess=function(){res(q.result)}}catch(e){res(null)}})}
+function idbGet(k){return idbOpen().then(function(db){return new Promise(function(res){if(!db)return res(null);try{var g=db.transaction('kv').objectStore('kv').get(k);g.onsuccess=function(){res(g.result||null)};g.onerror=function(){res(null)}}catch(e){res(null)}})})}
+function idbPut(k,v){return idbOpen().then(function(db){return new Promise(function(res){if(!db)return res(false);try{var t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=function(){res(true)};t.onerror=function(){res(false)}}catch(e){res(false)}})})}
+function libLoad(force){
+  return (force?Promise.resolve(null):idbGet(LIBKEY)).then(function(c){
+    if(c&&c.length>500)return c;
+    return fetch('respo-przepisy.txt?v=10',{cache:force?'no-store':'default'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+      var l=parseRespo(t);if(!l.length)throw 0;idbPut(LIBKEY,l);return l});
+  });
+}
+function bootLib(done){
+  libLoad(false).then(function(l){mergeImport(l)}).catch(function(e){ZFAIL=true;try{console.error('respo-import',e)}catch(x){}}).then(function(){BOOT=true;done();if(ZFAIL)toast('Nie udało się wczytać biblioteki przepisów. Sprawdź internet.')});
 }
 function loadRespo(force){
-  if(S.imp==='respo-7'&&!force)return;
-  fetch('respo-przepisy.txt',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
-    var list=parseRespo(t);if(!list.length)throw 0;
-    var n=mergeImport(list);render();toast(n?'Dodano przepisy z Respo: '+n:'Wszystkie przepisy z Respo już są w bibliotece');
-  }).catch(function(e){try{console.error('respo-import',e)}catch(x){}if(force)toast('Nie udało się wczytać przepisów z Respo')});
+  libLoad(!!force).then(function(l){var n=mergeImport(l);render();toast(n?'Dodano przepisy z Respo: '+n:'Wszystkie przepisy z Respo już są w bibliotece')}).catch(function(e){try{console.error('respo-import',e)}catch(x){}if(force)toast('Nie udało się wczytać przepisów z Respo')});
 }
 function saveRecipe(){
   var s=ui.sheet,err=$('#f-err');
@@ -2444,7 +2540,7 @@ function saveRecipe(){
   o.prep=Math.round(num('#f-prep'))||0;o.total=Math.round(num('#f-total'))||0;
   if(s.rid){var old=R(s.rid);o.ing.forEach(function(g){var mm=old.ing.find(function(x){return x.n===g.n&&(x.g||'')===g.g});if(mm&&mm.p)g.p=mm.p})}
   if(s.photo)o.img=s.photo;
-  if(s.rid){var r=R(s.rid);Object.assign(r,o);if(!s.photo)delete r.img;delete r.ex}
+  if(s.rid){var r=R(s.rid);Object.assign(r,o);if(!s.photo)delete r.img;delete r.ex;if(/^z\d+$/.test(r.id))r.ed=1}
   else{o.id='r'+uid();o.hue=60+Math.floor(Math.random()*110);S.recipes.push(o)}
   save();ui.sheet=null;render();toast('Przepis zapisany');
 }
@@ -2492,7 +2588,7 @@ function buildDocs(){
   var d={},months={};
   for(var day in S.plan){var mo=day.slice(0,7);(months[mo]=months[mo]||{})[day]=S.plan[day]}
   Object.keys(months).forEach(function(mo){d['plan-'+mo]=months[mo]});
-  d.settings={macro:S.macro||null,kcalSince:S.kcalSince||null,trendSnooze:S.trendSnooze||null,bdShown:S.bdShown||null,scale:S.scale||null,meals:S.meals||null,mealsApplied:S.mealsApplied||null,kcal:S.kcal,water:S.water,split:S.split||null,autoFit:S.autoFit,autoBal:S.autoBal,people:S.people||[],dis:S.dis||[],like:S.like||[],alg:S.alg||[],roundShop:S.roundShop,roundStep:S.roundStep,roundRec:S.roundRec,checked:S.checked||{},pantry:S.pantry||[],shopFlat:!!S.shopFlat,fridge:S.fridge||[],autoOn:!!S.autoOn,autoDays:S.autoDays||7,autoCfg:S.autoCfg||null,myFoods:S.myFoods||[],myProd:S.myProd||[],sets:S.sets||[],subAlg:S.subAlg,subDis:S.subDis,prof:S.prof||null,train:S.train||{},eatBack:S.eatBack,surveyDone:!!S.surveyDone,name:S.name||'',propSeen:S.propSeen||0,coach:S.coach||null,ordSeen:S.ordSeen||0,wlog:S.wlog||{},weights:S.weights||{}};
+  d.settings={macro:S.macro||null,kcalSince:S.kcalSince||null,trendSnooze:S.trendSnooze||null,bdShown:S.bdShown||null,scale:S.scale||null,meals:S.meals||null,mealsApplied:S.mealsApplied||null,kcal:S.kcal,water:S.water,split:S.split||null,autoFit:S.autoFit,autoBal:S.autoBal,people:S.people||[],dis:S.dis||[],like:S.like||[],alg:S.alg||[],roundShop:S.roundShop,roundStep:S.roundStep,roundRec:S.roundRec,checked:S.checked||{},pantry:S.pantry||[],shopFlat:!!S.shopFlat,fridge:S.fridge||[],autoOn:!!S.autoOn,autoDays:S.autoDays||7,autoCfg:S.autoCfg||null,myFoods:S.myFoods||[],myProd:S.myProd||[],sets:S.sets||[],subAlg:S.subAlg,subDis:S.subDis,diet:S.diet||null,macroBak:S.macroBak||null,prof:S.prof||null,train:S.train||{},eatBack:S.eatBack,surveyDone:!!S.surveyDone,name:S.name||'',propSeen:S.propSeen||0,coach:S.coach||null,ordSeen:S.ordSeen||0,wlog:S.wlog||{},weights:S.weights||{}};
   var rm={};S.recipes.forEach(function(r){if(isZ(r)&&(r.fav||r.note||r.rate||r.dessert!=null))rm[r.id]={rt:r.rate||0,fav:!!r.fav,note:r.note||'',ds:r.dessert==null?null:!!r.dessert}});d.rmeta=rm;
   var recs=[];S.recipes.forEach(function(r){if(!isZ(r)&&!(r.quick&&!quickUsed(r.id))){var c=Object.assign({},r);if(c.img&&c.img.length>150000)delete c.img;d['rec-'+r.id]=c;recs.push(r.id)}});
   d.meta={months:Object.keys(months),recs:recs};
@@ -2501,7 +2597,7 @@ function buildDocs(){
 function applyDocs(d,ts){
   var plan={};(d.meta.months||[]).forEach(function(mo){var m=d['plan-'+mo];if(m)for(var k in m)plan[k]=m[k]});
   S.plan=plan;
-  var st=d.settings||{};['macro','kcalSince','trendSnooze','bdShown','cheerDay','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','myFoods','myProd','sets','subAlg','subDis','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null});try{if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);autoSlotsNorm()}catch(e){}
+  var st=d.settings||{};['macro','kcalSince','trendSnooze','bdShown','cheerDay','scale','meals','mealsApplied','kcal','water','split','autoFit','autoBal','people','dis','like','alg','diet','macroBak','roundShop','roundStep','roundRec','checked','pantry','shopFlat','fridge','autoOn','autoDays','autoCfg','myFoods','myProd','sets','subAlg','subDis','prof','train','eatBack','surveyDone','name','propSeen','coach','ordSeen','wlog','weights'].forEach(function(k){if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(k==='split')S.split=null;else if(k==='diet'||k==='macroBak')S[k]=null});try{if(S.autoCfg)Object.assign(ui.auto,S.autoCfg);autoSlotsNorm()}catch(e){}
   var rm=d.rmeta||{};S.recipes.forEach(function(r){if(isZ(r)){var m=rm[r.id];r.fav=m?m.fav:false;if(m&&m.note)r.note=m.note;else delete r.note;if(m&&m.rt)r.rate=m.rt;else delete r.rate;if(m&&m.ds!=null)r.dessert=m.ds;else delete r.dessert}});
   var keep=S.recipes.filter(isZ);(d.meta.recs||[]).forEach(function(id){var c=d['rec-'+id];if(c)keep.push(c)});S.recipes=keep;
   for(var x in S.plan)S.plan[x]=S.plan[x].filter(function(e){return R(e.rid)});
@@ -2635,10 +2731,9 @@ function backupImport(file){
     catch(e){toast('To nie jest poprawny plik kopii')}
   };fr.readAsText(file);
 }
-render();
-loadRespo();
+bootLib(function(){render();syncInit()});
 fetch('thumbs.json').then(function(r){return r.json()}).then(function(j){TH=j;if(!ui.sheet)renderMain()}).catch(function(){});
-syncInit();
+if(location.hash==='#dbg')window.__fullS=function(){return JSON.stringify(S)};
 (function(){try{if(window.claude&&claude.use)claude.use('sample').then(function(f){if(f){SMP=f;if(!ui.sheet)renderMain()}}).catch(function(){})}catch(e){}})();
 (function(){var ch=0;for(var d in S.plan){if(d>TODAY)(S.plan[d]||[]).forEach(function(e){if(e.st==='eaten'){delete e.st;ch++}})}if(ch){save();try{render()}catch(e){}}})();
 setTimeout(autoOnOpen,3500);
